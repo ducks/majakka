@@ -59,12 +59,12 @@ pub fn valid(x: &Listing) -> bool {
     base(&x.contract, 32)
         && p.starts_with('/')
         && x.path.len() <= 512
-        && (p == "/"
-            || p[1..].split('/').all(|s| {
+        // A single trailing slash belongs to the address. Keep it for pinning.
+        && p[1..].split_terminator('/').all(|s| {
                 !matches!(s, "" | "." | "..")
                     && s.bytes()
                         .all(|c| c.is_ascii_alphanumeric() || b"-._~".contains(&c))
-            }))
+            })
         && x.origin.len() <= 160
         && x.origin
             .bytes()

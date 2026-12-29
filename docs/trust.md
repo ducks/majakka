@@ -52,7 +52,8 @@ and code hash. It authenticates neither export rows nor today's head.
 For file imports the limits are 32 sources, 8 MiB per file, 10,000 rows per file, JSON depth
 16 for imports, 512 bytes per retained field and 160 for origin. Contracts
 decode to 32 bytes of base58. Paths are / or slash-separated nonempty
-ASCII alphanumeric or -._~ segments excluding dot and dot-dot. No percent,
+ASCII alphanumeric or -._~ segments excluding dot and dot-dot. One
+trailing slash is preserved. /guide and /guide/ are distinct. No percent,
 query, fragment or backslash. Reject terminal and directional controls.
 Titles may still look alike. Compare addresses. Local profile cap is
 64 MiB. Each command tries an exclusive lock without waiting. Writes
