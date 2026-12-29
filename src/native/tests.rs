@@ -215,10 +215,8 @@ fn reject_missing_tampered_and_replayed_records() {
     assert_eq!(n.evidence()["cached"]["tombstones"], 2);
 }
 
-#[test]
-fn registry_change_requires_review_even_with_identical_record() {
+fn app_index(template: &str, path: &str, version: u64, container: u8) -> IndexState {
     use atlas_common::{AppRecord, AppRegistry, AppRegistryBody};
-    let mut source = reader();
     let mut state = index(1, 17);
     let record = state
         .records
@@ -234,43 +232,97 @@ fn registry_change_requires_review_even_with_identical_record() {
     e.locator = Locator::AppResource {
         app: "delta".into(),
         resource: "abc".into(),
-        path: "/guide".into(),
+        path: path.into(),
     };
     record.sig = SigningKey::from_bytes(&[8; 32]).sign(&canonical(&record.body));
-    let registry = |version, container| {
-        let body = AppRegistryBody {
-            version,
-            index_slug: "default".into(),
-            apps: BTreeMap::from([(
-                "delta".into(),
-                AppRecord {
-                    contract_id: bs58::encode([container; 32]).into_string(),
-                    name: "Delta".into(),
-                    link_template: "/#{resource}{path}".into(),
-                },
-            )]),
-        };
-        Some(AppRegistry {
-            sig: root().sign(&canonical(&body)),
-            body,
-        })
+
+    let body = AppRegistryBody {
+        version,
+        index_slug: "default".into(),
+        apps: BTreeMap::from([(
+            "delta".into(),
+            AppRecord {
+                contract_id: bs58::encode([container; 32]).into_string(),
+                name: "Delta".into(),
+                link_template: template.into(),
+            },
+        )]),
     };
+    state.apps = Some(AppRegistry {
+        sig: root().sign(&canonical(&body)),
+        body,
+    });
+    state
+}
+
+#[test]
+fn registry_change_requires_review_even_with_identical_record() {
+    let mut source = reader();
+    let registry =
+        |version, container| app_index("/#{resource}{path}", "/guide", version, container);
     let read = |n: &mut Native, state: &IndexState| run(n, vec![pointer(1, 1), canonical(state)]).0;
-    state.apps = registry(1, 17);
+    let state = registry(1, 17);
     let first = read(&mut source, &state).unwrap();
     let row = first.values().next().unwrap();
     assert_eq!(row.path, "/#abc/guide");
-    state.apps = registry(2, 18);
+    let state = registry(2, 18);
     let next = read(&mut source, &state).unwrap();
     assert_ne!(
         crate::id("source", row),
         crate::id("source", &next[&row.origin])
     );
-    state.apps = registry(1, 17);
+    let state = registry(1, 17);
     assert!(matches!(read(&mut source, &state), Err(Error::Conflict)));
     assert!(matches!(
         run(&mut source, vec![pointer(2, 2)]).0,
         Err(Error::Node)
     ));
     assert_eq!(source.evidence()["cached"]["matches_checkpoint"], false);
+}
+
+#[test]
+fn signed_query_route_survives_restart_and_requires_review() {
+    let mut native = reader();
+    let read = |n: &mut Native, template, version| {
+        run(
+            n,
+            vec![
+                pointer(1, 1),
+                canonical(&app_index(template, "", version, 17)),
+            ],
+        )
+        .0
+        .unwrap()
+    };
+    let rows = read(&mut native, "/?room={resource}{path}", 1);
+    let mut db = State::default();
+    db.sources.insert(
+        "atlas".into(),
+        Source {
+            native: Some(native),
+            format: "atlas-native".into(),
+            status: "imported".into(),
+            observed: Some(1),
+            rows,
+            ..Default::default()
+        },
+    );
+    let hits = db.apply(&["search", "chat"]).unwrap();
+    let id = hits[0]["id"].as_str().unwrap();
+    db.apply(&["pin", id, "--as", "room"]).unwrap();
+    let mut db: State = serde_json::from_slice(&serde_json::to_vec(&db).unwrap()).unwrap();
+    let source = db.sources.get_mut("atlas").unwrap();
+    source.rows = read(
+        source.native.as_mut().unwrap(),
+        "/?channel={resource}{path}",
+        2,
+    );
+    assert_eq!(
+        db.apply(&["resolve", "room", "--offline"]).unwrap()["path"],
+        "/?room=abc"
+    );
+    let report = db.apply(&["explain", "room"]).unwrap();
+    assert_eq!(report["last_snapshot"], "review");
+    assert_eq!(report["latest"]["listing"]["path"], "/?channel=abc");
+    assert!(matches!(db.select(id), Err(Error::NoMatch)));
 }

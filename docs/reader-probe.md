@@ -1,6 +1,6 @@
 # Native Atlas read
 
-No live probe was run. These commands are optional. A WebSocket on the
+These commands are optional. A WebSocket on the
 loopback interface can reach a public Freenet node. GET may contact
 peers and populate caches. Confirm node ownership, policy, port and
 protocol out of band. Do not scan ports, change configuration or use
@@ -76,3 +76,16 @@ shape, response checks and signed synthetic index tests. These use the
 same verifier as sync with scripted GET results. No node or network
 listener is involved. make demo also runs the local commands after
 registering a native source under Linux x86-64 socket denial.
+
+## Observed compatibility · 2026-12-29
+
+A temporary diagnostic build made two separate read-only requests through
+the operator's node. The signed v1 pointer matched the invitation. The
+index read used that same verified checkpoint. The returned index had
+344 records including 102 tombstones. The original projection accepted
+213 of the 242 live entries. Offline replay after the routing fixes
+accepted all 242, recovering eight trailing-slash addresses and 21
+River query routes. Each contract and suffix matched the pinned Atlas
+library's resolve_href output. No snapshot or private profile is bundled.
+This tests the captured generation. The combined one-connection sync
+still needs live confirmation.

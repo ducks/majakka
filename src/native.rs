@@ -241,7 +241,7 @@ impl Snapshot {
             };
             let target = match &e.locator {
                 Locator::Freenet { contract_id, path } => {
-                    Some((contract_id.clone(), path.clone(), None))
+                    Some((contract_id.clone(), path.clone(), None, None))
                 }
                 Locator::AppResource {
                     app,
@@ -252,11 +252,12 @@ impl Snapshot {
                         a.contract_id.clone(),
                         a.resolve(resource, path),
                         Some(format!("{app}/{resource} {}", a.link_template)),
+                        Some(resource.as_str()),
                     )
                 }),
                 Locator::External { .. } => None,
             };
-            let Some((contract, path, mapping)) = target else {
+            let Some((contract, path, mapping, resource)) = target else {
                 snapshot.skipped.push(origin);
                 continue;
             };
@@ -278,7 +279,7 @@ impl Snapshot {
                 revision: Some(e.version.to_string()),
                 curator_key: Some(hex::encode(record.by.as_bytes())),
             };
-            if !input::valid(&row) {
+            if !input::valid(&row, resource) {
                 snapshot.skipped.push(origin);
                 continue;
             }

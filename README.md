@@ -11,7 +11,9 @@ Use a fresh profile and a loopback IP and port you have explicitly
 confirmed for Freenet's native command API. Read docs/reader-probe.md
 before connecting. A node can contact peers and change its cache.
 The supplied invitation pins a public root and pointer. It contains no
-listings. Live interoperability has yet to be tested.
+listings. The first node test and offline replay are documented in
+docs/reader-probe.md. Refresh an older cache with an explicit sync to
+include newly supported app routes and trailing-slash addresses.
 
     make release-build
     export PATH="${CARGO_TARGET_DIR:-target}/release:$PATH"
