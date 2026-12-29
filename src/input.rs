@@ -20,6 +20,8 @@ pub struct Listing {
     pub revision: Option<String>,
     #[serde(default)]
     pub changed: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curator_key: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,21 +43,45 @@ fn base(s: &str, n: usize) -> bool {
     s.len() <= 64 && bs58::decode(s).into_vec().is_ok_and(|v| v.len() == n)
 }
 fn safe(s: &str) -> bool {
-    !s.trim().is_empty() && s.len()<=512 && !s.chars().any(|c|{
+    !s.trim().is_empty() && s.len() <= 512 && !s.chars().any(|c| {
         c.is_control() || matches!(c,'\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{2028}'..='\u{202e}'|'\u{2060}'..='\u{206f}'|'\u{feff}')
     })
 }
-fn valid(x: &Listing) -> bool {
-    let p = &x.path;
+// Only a verified registry entry supplies a resource. Never infer that
+// authority from the user-visible mapping label or a file's metadata.
+fn valid_path(path: &str, app_resource: Option<&str>) -> bool {
+    let Some(route) = path.strip_prefix('/') else {
+        return false;
+    };
+    if let (Some(resource), Some(query)) = (app_resource, route.strip_prefix('?')) {
+        let Some((key, value)) = query.split_once('=') else {
+            return false;
+        };
+        // Atlas checks the resource is nonempty base58. Require its exact
+        // spelling, so the listing suffix cannot add or override parameters.
+        return !key.is_empty()
+            && key
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            && value == resource;
+    }
+    let route = if app_resource.is_some() {
+        route.strip_prefix('#').unwrap_or(route)
+    } else {
+        route
+    };
+    // A single trailing slash belongs to the address. Keep it for pinning.
+    route.split_terminator('/').all(|s| {
+        !matches!(s, "" | "." | "..")
+            && s.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"-._~".contains(&c))
+    })
+}
+
+pub fn valid(x: &Listing, app_resource: Option<&str>) -> bool {
     base(&x.contract, 32)
-        && p.starts_with('/')
-        && p.len() <= 512
-        && (p == "/"
-            || p[1..].split('/').all(|s| {
-                !matches!(s, "" | "." | "..")
-                    && s.bytes()
-                        .all(|c| c.is_ascii_alphanumeric() || b"-._~".contains(&c))
-            }))
+        && x.path.len() <= 512
+        && valid_path(&x.path, app_resource)
         && x.origin.len() <= 160
         && x.origin
             .bytes()
@@ -113,6 +139,7 @@ fn atlas(a: Atlas) -> Result<Listing> {
         publisher: None,
         mapping: None,
         changed: None,
+        curator_key: None,
     })
 }
 #[derive(Deserialize)]
@@ -177,6 +204,7 @@ fn yhteys(i: Item) -> Result<Listing> {
         revision: Some(i.revision),
         mapping: None,
         changed: None,
+        curator_key: None,
     })
 }
 pub fn parse(format: &str, bytes: &[u8]) -> Result<BTreeMap<String, Listing>> {
@@ -229,9 +257,32 @@ pub fn parse(format: &str, bytes: &[u8]) -> Result<BTreeMap<String, Listing>> {
     }
     let mut map = BTreeMap::new();
     for x in rows {
-        if !valid(&x) || map.insert(x.origin.clone(), x).is_some() {
+        if x.curator_key.is_some() || !valid(&x, None) || map.insert(x.origin.clone(), x).is_some()
+        {
             return invalid();
         }
     }
     Ok(map)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_path;
+
+    #[test]
+    fn query_requires_a_single_exact_app_resource() {
+        assert!(!valid_path("/?room=abc", None));
+        for bad in [
+            "/?=abc",
+            "/?room=other",
+            "/?room=abc&room=abc",
+            "/?room=abc#x",
+            "/?room=abc/",
+            "/?room=abc%20",
+            "/?room=abc?x=y",
+            "/guide?room=abc",
+        ] {
+            assert!(!valid_path(bad, Some("abc")), "{bad}");
+        }
+    }
 }

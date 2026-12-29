@@ -10,5 +10,6 @@ WORKDIR /work
 COPY --from=build /app/majakka /app/pointer_control /usr/local/bin/
 COPY scripts/demo.py scripts/
 COPY fixtures fixtures
+COPY config/atlas.json config/
 USER 65534:65534
 CMD ["python3","scripts/demo.py","/usr/local/bin/majakka","/usr/local/bin/pointer_control"]

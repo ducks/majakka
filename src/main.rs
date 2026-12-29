@@ -3,7 +3,8 @@ use std::io::{self, Write};
 const HELP: &str = "majakka COMMAND [--json]
   init | doctor | changes | export
   source add NAME --file FILE [--format local|atlas|yhteys]
-  sync NAME | search QUERY | show ID
+  source add NAME --node IP:PORT --atlas INVITATION.json
+  sync [NAME] | search QUERY | show ID
   pin ID --as NAME [--expect TOKEN]
   resolve NAME [--offline] | explain NAME";
 
@@ -17,14 +18,15 @@ fn human(command: &str, v: &Value) -> String {
             .map(|h| {
                 let x = &h["listing"];
                 format!(
-                    "{}  [{} / {}]\n  {}{}\n  {}\n  {} · unverified",
+                    "{}  [{} / {}]\n  {}{}\n  {}\n  {} · {}",
                     text(&x["title"]),
                     text(&h["source"]),
                     text(&x["origin"]),
                     text(&x["contract"]),
                     text(&x["path"]),
                     text(&h["id"]),
-                    text(&h["evidence"]["status"])
+                    text(&h["evidence"]["status"]),
+                    text(&h["evidence"]["assurance"])
                 )
             })
             .collect::<Vec<_>>()
@@ -71,7 +73,11 @@ fn main() {
                     majakka::Error::NoMatch => {
                         "no matching source or listing, inspect the current snapshot"
                     }
-                    majakka::Error::Ambiguous => "candidate ID collision",
+                    majakka::Error::Ambiguous => "specify a single source or unique candidate",
+                    majakka::Error::Node => "node read failed or timed out",
+                    majakka::Error::Proof => "Atlas pointer or index verification failed",
+                    majakka::Error::Withdrawn => "Atlas pointer withdrawn",
+                    majakka::Error::Response => "unexpected, empty or unsupported node response",
                 };
                 eprintln!("majakka {e:?} — {hint}");
                 (json!({"schema":1,"error":format!("{e:?}")}), e as i32)

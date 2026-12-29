@@ -158,5 +158,14 @@ with tempfile.TemporaryDirectory() as tmp:
     home = root / 'ordinary'
     inspect_pin(cold())
     step('Repeated from scratch with empty PATH and no Yhteys input.')
+    # A registered native source must not make any local command connect.
+    call('source', 'add', 'atlas', '--node', '127.0.0.1:1',
+         '--atlas', fixtures.parent / 'config' / 'atlas.json')
+    call('sync', code=4)
+    assert call('doctor')['sources']['atlas']['status'] == 'never imported'
+    assert len(call('search', 'terminal chat')) == 2
+    resolve(old, '/guide')
+    call('changes')
+    call('explain', alias)
 if len(sys.argv) > 3:
     Path(sys.argv[3]).write_text(json.dumps(events, indent=2) + '\n')
