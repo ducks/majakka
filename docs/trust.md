@@ -96,7 +96,11 @@ proofs for independent verification from an export.
 All records must verify before selecting supported rows. Direct Freenet
 locators and registry-expanded app routes must pass local validation.
 Native app routes additionally allow /#resource/path with the same
-segment rules. External links, unsupported paths, unavailable mappings
+segment rules. A signed app template may also expand to /?key=resource,
+where the key uses ASCII letters, digits, hyphens or underscores and
+the value exactly matches the verified base58 resource. Extra parameters
+and fragments are rejected. File imports and direct locators cannot use
+queries. External links, unsupported paths, unavailable mappings
 and unsafe text are counted as skipped. No referrals are followed.
 A newly unsupported pinned row is distinct from a signed tombstone.
 The accepted choice records its Atlas index and the resolved address.
