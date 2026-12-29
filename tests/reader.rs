@@ -290,3 +290,25 @@ fn explicit_native_invitation_and_no_implicit_fanout() {
     assert_eq!(doctor["sources"]["native"]["atlas"]["floor"], 1);
     r.call(&["search", "chat"], 0);
 }
+
+#[test]
+fn trailing_slash_is_part_of_the_pin() {
+    let r = Reader::new();
+    let mut feed = r.local();
+    feed["entries"][1]["path"] = json!("/guide/");
+    r.update(&feed, 0);
+    let hit = r.call(&["search", "north"], 0);
+    let id = hit[0]["id"].as_str().unwrap();
+    r.call(&["pin", id, "--as", "guide"], 0);
+    for path in ["//", "/guide//", "/guide//page/", "/guide/../", "/./"] {
+        feed["entries"][1]["path"] = json!(path);
+        r.update(&feed, 6);
+    }
+    feed["entries"][1]["path"] = json!("/guide");
+    r.update(&feed, 0);
+    let report = r.call(&["explain", "guide"], 0);
+    assert_eq!(report["path"], "/guide/");
+    assert_eq!(report["latest"]["listing"]["path"], "/guide");
+    assert_ne!(report["latest"]["id"], id);
+    assert_eq!(report["last_snapshot"], "review");
+}
