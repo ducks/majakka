@@ -228,3 +228,65 @@ fn replay_after_another_choice_and_failed_write() {
     );
     r.call(&["resolve", "additional"], 3);
 }
+
+#[test]
+fn explicit_native_invitation_and_no_implicit_fanout() {
+    let r = Reader::new();
+    r.call(&["sync"], 2);
+    for bad in [
+        "example.com:7509",
+        "10.1.2.3:1234",
+        "127.0.0.1:0",
+        "127.0.0.1:1/other",
+        "ws://127.0.0.1:1",
+    ] {
+        r.call(
+            &[
+                "source",
+                "add",
+                "native",
+                "--node",
+                bad,
+                "--atlas",
+                "config/atlas.json",
+            ],
+            6,
+        );
+    }
+    let path = r.0.path().join("invite.json");
+    let mut invitation: Value = serde_json::from_str(include_str!("../config/atlas.json")).unwrap();
+    invitation["pointer"] = json!("wrong");
+    fs::write(&path, invitation.to_string()).unwrap();
+    r.call(
+        &[
+            "source",
+            "add",
+            "native",
+            "--node",
+            "127.0.0.1:1",
+            "--atlas",
+            path.to_str().unwrap(),
+        ],
+        6,
+    );
+    r.local();
+    r.call(&["sync"], 0);
+    r.call(
+        &[
+            "source",
+            "add",
+            "native",
+            "--node",
+            "127.0.0.1:1",
+            "--atlas",
+            "config/atlas.json",
+        ],
+        0,
+    );
+    r.call(&["sync"], 4);
+    let doctor = r.call(&["doctor"], 0);
+    assert!(!doctor.to_string().contains("127.0.0.1"));
+    assert_eq!(doctor["sources"]["native"]["status"], "never imported");
+    assert_eq!(doctor["sources"]["native"]["atlas"]["floor"], 1);
+    r.call(&["search", "chat"], 0);
+}

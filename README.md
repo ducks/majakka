@@ -2,13 +2,47 @@
 
 A local address book for Freenet. Find a site in a directory snapshot,
 give its exact contract and path a private name, then see what changed
-when the directory moves on. The reader never contacts a node.
+when the directory moves on. Only explicit sync of a configured native
+source contacts a node. The file adapters and lookup commands stay offline.
+
+## Read Atlas directly
+
+Use a fresh profile and a loopback IP and port you have explicitly
+confirmed for Freenet's native command API. Read docs/reader-probe.md
+before connecting. A node can contact peers and change its cache.
+The supplied invitation pins a public root and pointer. It contains no
+listings. Live interoperability has yet to be tested.
+
+    make release-build
+    export PATH="${CARGO_TARGET_DIR:-target}/release:$PATH"
+    export MAJAKKA_HOME=$(mktemp -d)
+    majakka init
+    majakka source add atlas --node "${NODE:?set IP:PORT}" \
+      --atlas config/atlas.json
+    majakka doctor
+
+Only run the next block when you intend to make the two read requests.
+
+    majakka sync
+    majakka search chat
+
+Choose an exact ID from search. Inspect the address before pinning.
+
+    majakka show "${ID:?set the candidate ID}"
+    majakka pin "$ID" --as chat
+    majakka resolve chat --offline
+    majakka changes
+
+Repeat majakka sync and majakka explain chat to review a change. With
+multiple sources specify majakka sync atlas. Bare sync requires exactly
+one configured source. No curator credentials, exports or atlasctl needed.
 
 ## Run the lighthouse test
 
 From this directory on x86-64 Linux with stable Rust, Make and Python 3.11+,
-run the following. An empty Cargo cache needs registry access. A temporary
-build directory helps on machines with little disk space.
+run the following. A cold build needs crates.io and the pinned Atlas
+source from GitHub. A temporary build directory helps on machines with
+little disk space. The SDK dependency tree requires Rust 1.95 or later.
 
     export CARGO_TARGET_DIR=$(mktemp -d)
     make check
@@ -18,8 +52,8 @@ build directory helps on machines with little disk space.
 
 Without CARGO_TARGET_DIR builds go to target. See research/demo.json for
 recorded evidence. make demo creates a new temporary profile each time
-and writes demo.json under the build directory. The dev-only pointer
-control uses freenet-migrate. The reader itself needs no SDK or Yhteys.
+and writes demo.json under the build directory. The reader links the
+Freenet SDK and Atlas verification code. No separate SDK installation or Yhteys is required.
 For cached dependencies set CARGO_NET_OFFLINE=true.
 
 ## Try it in Bash
@@ -95,7 +129,7 @@ Place --json last for one schema 1 object with result or error and
 diagnostics on stderr. Search returns an array, show a single candidate,
 resolve a pin report, explain the report with accepted, previous and
 latest, changes an array including possible competing recommendations.
-Doctor hides paths. Plain export is the private state as JSON.
+Doctor hides paths and endpoints. Plain export is the private state as JSON.
 No URL generation. See docs/trust.md for format, validation and limits.
 
 |Exit|Meaning|
@@ -103,10 +137,14 @@ No URL generation. See docs/trust.md for format, validation and limits.
 |0|Success, including multiple search hits|
 |2|No match, unknown source or stale candidate|
 |3|Missing local pin|
-|4|Ambiguous candidate ID collision|
+|4|Multiple sources for bare sync or candidate ID collision|
 |5|Blocked replacement, disputed revision, busy profile or source conflict|
 |6|Unsupported input, schema or arguments|
 |7|Operational error including missing profile or file|
+|8|Node connection, read or timeout failure|
+|9|Unexpected, empty or incompatible response|
+|10|Pointer or index verification failed|
+|11|Signed pointer withdrawal|
 
 ## Other builds
 
@@ -118,4 +156,5 @@ The locked flake supplies the development tools. Docker uses mutable
 build and runtime tags and runs the demo as UID 65534. No release target
 publishes anything. See research/landscape.md, research/baseline.md,
 research/specimens.md, docs/adr/0001-reader-boundary.md and
-docs/reader-probe.md. The verdict and measurements are in research/review.md.
+docs/reader-probe.md. The initial verdict and measurements are in research/review.md. See
+docs/adr/0002-native-atlas.md for subsequent integration work.

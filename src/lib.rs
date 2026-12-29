@@ -1,4 +1,5 @@
 mod input;
+mod native;
 mod store;
 use input::{Listing, name};
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,10 @@ pub enum Error {
     Conflict,
     Input,
     Io,
+    Node,
+    Response,
+    Proof,
+    Withdrawn,
 }
 type Result<T> = std::result::Result<T, Error>;
 impl From<std::io::Error> for Error {
@@ -43,6 +48,8 @@ struct State {
 #[derive(Default, Serialize, Deserialize)]
 struct Source {
     file: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    native: Option<native::Native>,
     format: String,
     observed: Option<u64>,
     attempt: Option<u64>,
@@ -54,6 +61,8 @@ struct Choice {
     source: String,
     listing: Listing,
     observed: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    atlas_index: Option<String>,
 }
 #[derive(Serialize, Deserialize)]
 struct Pin {
@@ -69,10 +78,20 @@ fn id(source: &str, row: &Listing) -> String {
     digest((source, row))
 }
 fn summary(s: &Source) -> Value {
-    json!({"format":s.format,"status":s.status,"last_observed":s.observed,"last_attempt":s.attempt,"count":s.rows.len(),"freshness":"unknown","assurance":"unverified local file"})
+    let mut out = json!({"format":s.format,"status":s.status,"last_observed":s.observed,
+        "last_attempt":s.attempt,"count":s.rows.len(),"freshness":"unknown","assurance":"unverified local file"});
+    if let Some(n) = &s.native {
+        out["atlas"] = n.evidence();
+        out["assurance"] = if s.observed.is_some() {
+            json!("verified curator records")
+        } else {
+            json!("no verified snapshot")
+        };
+    }
+    out
 }
-fn candidate(key: &str, s: &Source, x: &Listing) -> Value {
-    json!({"id":id(key,x),"source":key,"listing":x,"evidence":summary(s)})
+fn candidate(key: &str, evidence: &Value, x: &Listing) -> Value {
+    json!({"id":id(key,x),"source":key,"listing":x,"evidence":evidence})
 }
 impl State {
     fn select(&self, token: &str) -> Result<Choice> {
@@ -90,6 +109,11 @@ impl State {
                         source: key.clone(),
                         listing: x.clone(),
                         observed: s.observed.ok_or(Error::Io)?,
+                        atlas_index: s
+                            .native
+                            .as_ref()
+                            .and_then(|n| n.cached_index())
+                            .map(str::to_owned),
                     });
                 }
             }
@@ -106,6 +130,7 @@ impl State {
         let x = &a.listing;
         let latest = s.rows.get(&x.origin);
         let decision = match latest {
+            None if s.native.as_ref().is_some_and(|n| n.skipped(&x.origin)) => "unsupported target",
             None => "delisted",
             Some(y) if x != y => "review",
             _ => "unchanged",
@@ -125,7 +150,7 @@ impl State {
         if full {
             out["accepted"] = json!(a);
             out["previous"] = json!(p.history);
-            out["latest"] = json!(latest.map(|y| candidate(&a.source, s, y)));
+            out["latest"] = json!(latest.map(|y| candidate(&a.source, &summary(s), y)));
         }
         Ok(out)
     }
@@ -137,28 +162,32 @@ impl State {
                 .map_err(|_| Error::Io)?
                 .as_secs(),
         );
-        let result = store::read(&s.file, 8 << 20)
-            .and_then(|b| input::parse(&s.format, &b))
-            .and_then(|rows| {
-                // A projection can carry a version claim, but no signature.
-                // Refuse a visible fork or rollback between adjacent snapshots.
-                if s.format == "atlas" {
-                    for (origin, row) in &rows {
-                        if let Some(old) = s.rows.get(origin) {
-                            let version = |r: &Listing| {
-                                r.revision
-                                    .as_deref()
-                                    .and_then(|v| v.parse::<u64>().ok())
-                                    .ok_or(Error::Input)
-                            };
-                            if row != old && version(row)? <= version(old)? {
-                                return Err(Error::Conflict);
+        let result = if let Some(n) = s.native.as_mut() {
+            n.refresh()
+        } else {
+            store::read(&s.file, 8 << 20)
+                .and_then(|b| input::parse(&s.format, &b))
+                .and_then(|rows| {
+                    // A projection can carry a version claim, but no signature.
+                    // Refuse a visible fork or rollback between adjacent snapshots.
+                    if s.format == "atlas" {
+                        for (origin, row) in &rows {
+                            if let Some(old) = s.rows.get(origin) {
+                                let version = |r: &Listing| {
+                                    r.revision
+                                        .as_deref()
+                                        .and_then(|v| v.parse::<u64>().ok())
+                                        .ok_or(Error::Input)
+                                };
+                                if row != old && version(row)? <= version(old)? {
+                                    return Err(Error::Conflict);
+                                }
                             }
                         }
                     }
-                }
-                Ok(rows)
-            });
+                    Ok(rows)
+                })
+        };
         match result {
             Ok(rows) => {
                 s.status = "imported".into();
@@ -167,12 +196,13 @@ impl State {
                 Ok(summary(s))
             }
             Err(e) => {
-                s.status = if matches!(e, Error::Conflict) {
-                    "conflicting revision"
-                } else if matches!(e, Error::Io) {
-                    "unavailable"
-                } else {
-                    "rejected"
+                s.status = match e {
+                    Error::Conflict => "conflicting revision",
+                    Error::Io | Error::Node => "unavailable",
+                    Error::Proof => "invalid signature or index",
+                    Error::Response => "invalid response",
+                    Error::Withdrawn => "pointer withdrawn",
+                    _ => "rejected",
                 }
                 .into();
                 Err(e)
@@ -212,6 +242,31 @@ impl State {
                 );
                 Ok(json!({"added":key}))
             }
+            ["source", "add", key, "--node", node, "--atlas", invitation] => {
+                if !name(key) || key.contains('/') {
+                    return invalid();
+                }
+                if self.sources.contains_key(*key) || self.sources.len() >= 32 {
+                    return Err(Error::Conflict);
+                }
+                let source = Source {
+                    native: Some(native::Native::add(node, invitation)?),
+                    format: "atlas-native".into(),
+                    status: "never imported".into(),
+                    ..Default::default()
+                };
+                let result = json!({"added":key,"evidence":summary(&source)});
+                self.sources.insert(key.to_string(), source);
+                Ok(result)
+            }
+            ["sync"] => {
+                let mut sources = self.sources.keys();
+                let key = sources.next().ok_or(Error::NoMatch)?.clone();
+                if sources.next().is_some() {
+                    return Err(Error::Ambiguous);
+                }
+                self.sync(&key)
+            }
             ["sync", key] => self.sync(key),
             ["search", q] => {
                 if q.len() > 512 {
@@ -220,12 +275,13 @@ impl State {
                 let q = q.to_lowercase();
                 let mut matches = vec![];
                 for (key, s) in &self.sources {
+                    let evidence = summary(s);
                     for x in s.rows.values() {
                         if [&x.title, &x.description, &x.origin]
                             .iter()
                             .any(|t| t.to_lowercase().contains(&q))
                         {
-                            matches.push(candidate(key, s, x))
+                            matches.push(candidate(key, &evidence, x))
                         }
                     }
                 }
@@ -236,7 +292,11 @@ impl State {
             }
             ["show", token] => {
                 let a = self.select(token)?;
-                Ok(candidate(&a.source, &self.sources[&a.source], &a.listing))
+                Ok(candidate(
+                    &a.source,
+                    &summary(&self.sources[&a.source]),
+                    &a.listing,
+                ))
             }
             ["pin", token, "--as", alias] | ["pin", token, "--as", alias, "--expect", _] => {
                 if !name(alias) {
@@ -275,7 +335,7 @@ impl State {
                 Ok(json!(reports))
             }
             ["doctor"] => Ok(
-                json!({"sources":self.sources.iter().map(|(k,v)|(k,summary(v))).collect::<BTreeMap<_,_>>(),"pins":self.pins.len(),"network":"disabled"}),
+                json!({"sources":self.sources.iter().map(|(k,v)|(k,summary(v))).collect::<BTreeMap<_,_>>(),"pins":self.pins.len(),"network":if self.sources.values().any(|s|s.native.is_some()){"explicit sync only"}else{"disabled"}}),
             ),
             ["export"] => Ok(json!(self)),
             _ => invalid(),
@@ -285,7 +345,8 @@ impl State {
 pub fn run(args: &[&str]) -> Result<Value> {
     let (store, mut state) = store::Store::open(args == ["init"])?;
     let result = state.apply(args);
-    if matches!(args, ["sync", key] if state.sources.contains_key(*key))
+    if (args == ["sync"] && state.sources.len() == 1)
+        || matches!(args, ["sync", key] if state.sources.contains_key(*key))
         || result.is_ok() && matches!(args, ["init"] | ["source", ..] | ["pin", ..])
     {
         store.save(&state)?

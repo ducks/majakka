@@ -1,40 +1,78 @@
-# Optional single read · untested
+# Native Atlas read
 
-No endpoint or exact ID was supplied. No node contacted. Majakka has no
-node client. A loopback WebSocket can still cause peer traffic and cache
-changes. Confirm the intended node, network policy, command protocol and
-explicit endpoint with its operator. Never scan ports or infer isolation.
+No live probe was run. These commands are optional. A WebSocket on the
+loopback interface can reach a public Freenet node. GET may contact
+peers and populate caches. Confirm node ownership, policy, port and
+protocol out of band. Do not scan ports, change configuration or use
+an existing identity. If uncertain, use make check instead.
 
-Use research/landscape.md for pinned revisions. Confirm the Atlas root
-independently. The UI ID beginning 771D is a web container. The fixed
-BwsK pointer names a code hash. The index requires that hash and
-root bytes plus default slug. The repository's signed pointer may be
-old. With a single-read budget choose either the exact pointer ID or
-an exact index derived from already verified evidence. Never chase a
-referral. If either input is missing stop at make demo.
+## Before any connection
 
-At the inspected Atlas revision, review cli/src/main.rs raw_get and
-cli/src/api.rs get_instance again before use. With that exact binary,
-a confirmed compatible endpoint and a disposable output directory,
-this is the entire optional Bash probe (one non-subscribing GET).
+Review config/atlas.json against Atlas pointer-records.toml at
+d32989248692b65666329be40984b4257ccfb061. Confirm the root independently.
+The invitation selects atlas.index-contract and the default slug.
+The web UI beginning 771D is a different contract. The stable pointer is
+BwsKx5iDhjBJGDNAPtZbbC9f6twDAUrnb2Yh1D6Wng2K.
+The signed v1 checkpoint derives index
+2fX8DTqY59Gi4DhUNUF5WuoKwk9vDQStM4ibaP5wqqCt.
+A newer signed pointer can select a different index at sync time.
 
-    : "${ENDPOINT:?explicit operator-approved WebSocket URL required}"
-    : "${INSTANCE:?exact reviewed base58 ID required}"
-    work=$(mktemp -d)
-    timeout -k 2s 15s atlasctl --node "$ENDPOINT" --key-dir "$work" \
-      raw-get "$INSTANCE" --out "$work/state.bin"
+From the repo root use Bash and set NODE to the approved literal
+loopback IP and port. Hostnames, arbitrary URLs, remote addresses and
+port zero are rejected. The native path is fixed at
+/v1/contract/command?encodingProtocol=native. No authentication material
+is loaded. Nodes requiring a grant may refuse the request.
 
-Use a quota-limited scratch environment. This upstream command buffers
-the response. No show, key setup, migration, subscription or submission.
-Do not feed raw CBOR to the JSON adapter. Verify pointer bytes with
-freenet-migrate PointerResolver, pinned author, app ID and saved floor.
-Persist next_floor. Refuse rollback, withdrawal, competing records and
-invalid signatures. Treat an outage as unknown. For an index require
-bounded IndexState decoding and verify with independently derived params.
+    make release-build
+    export PATH="${CARGO_TARGET_DIR:-target}/release:$PATH"
+    export MAJAKKA_HOME=$(mktemp -d)
+    majakka init
+    majakka source add atlas --node "${NODE:?set IP:PORT}" \
+      --atlas config/atlas.json
+    majakka doctor --json
 
-Record only revision, transport outcome, ID role and short digest, byte
-count, schema result, signature result, generation comparison and count.
-Separate handshake/timeout, zero bytes, undecodable data, missing proof,
-known generation mismatch and verified state with zero or more live rows.
-An empty response cannot prove an empty directory. Successful verification
-still cannot prove global freshness. Never record keys or endpoint secrets.
+Registration is local. Keep this profile for later comparisons. Use this
+branch's binary for the profile. Older builds do not understand native
+source state.
+
+## Explicit network step
+
+Only proceed if authorized to read both the pointer and its verified
+index. A one-GET allowance is insufficient for native sync.
+
+    majakka sync atlas --json
+
+One connection, at most two non-subscribing GETs, no contract code,
+writes, fallback IDs or redirects. The network timeout is 20 seconds
+for the operation. CPU work verifying a received index can take longer.
+The profile lock stays held. Responses must match the requested IDs.
+Majakka accepts up to 8 MiB of state per GET, canonical CBOR at depth
+32 for the index, upstream record limits and at most 10,000 supported
+live rows. SDK stream buffering occurs before the state size check.
+Use only a trusted local command endpoint.
+
+## Review locally
+
+    majakka doctor --json
+    majakka search chat
+    majakka changes
+
+Record only revision, outcome, count, skipped count, pointer floor,
+withdrawal status and whether cached.matches_checkpoint holds. Never
+share raw exports with paths, endpoints or private aliases. Exit 8 means
+transport failure or node error. Exit 9 includes empty state, wrong ID
+and unsupported CBOR. Exit 10 means proof or structural checks failed.
+Exit 11 means withdrawal. Exit 5 includes stale evidence or lock contention.
+A successful index with zero matching rows is different from an empty
+response. An unavailable pointer gives no new freshness evidence.
+If the checkpoint advances but index fetch fails, doctor shows the old
+cache and its mismatch. Prior pins remain available. No result proves
+the network's latest state.
+
+## Offline evidence
+
+Run cargo test --locked native for the real public pointer, SDK request
+shape, response checks and signed synthetic index tests. These use the
+same verifier as sync with scripted GET results. No node or network
+listener is involved. make demo also runs the local commands after
+registering a native source under Linux x86-64 socket denial.

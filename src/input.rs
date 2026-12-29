@@ -20,6 +20,8 @@ pub struct Listing {
     pub revision: Option<String>,
     #[serde(default)]
     pub changed: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curator_key: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,15 +43,22 @@ fn base(s: &str, n: usize) -> bool {
     s.len() <= 64 && bs58::decode(s).into_vec().is_ok_and(|v| v.len() == n)
 }
 fn safe(s: &str) -> bool {
-    !s.trim().is_empty() && s.len()<=512 && !s.chars().any(|c|{
+    !s.trim().is_empty() && s.len() <= 512 && !s.chars().any(|c| {
         c.is_control() || matches!(c,'\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{2028}'..='\u{202e}'|'\u{2060}'..='\u{206f}'|'\u{feff}')
     })
 }
-fn valid(x: &Listing) -> bool {
-    let p = &x.path;
+pub fn valid(x: &Listing) -> bool {
+    // Native Atlas app templates can route through /#resource/path.
+    // Validate the part after the routing prefix as strictly as a plain path.
+    let p = if x.curator_key.is_some() && x.mapping.is_some() {
+        x.path.strip_prefix("/#").map(|s| format!("/{s}"))
+    } else {
+        None
+    };
+    let p = p.as_deref().unwrap_or(&x.path);
     base(&x.contract, 32)
         && p.starts_with('/')
-        && p.len() <= 512
+        && x.path.len() <= 512
         && (p == "/"
             || p[1..].split('/').all(|s| {
                 !matches!(s, "" | "." | "..")
@@ -113,6 +122,7 @@ fn atlas(a: Atlas) -> Result<Listing> {
         publisher: None,
         mapping: None,
         changed: None,
+        curator_key: None,
     })
 }
 #[derive(Deserialize)]
@@ -177,6 +187,7 @@ fn yhteys(i: Item) -> Result<Listing> {
         revision: Some(i.revision),
         mapping: None,
         changed: None,
+        curator_key: None,
     })
 }
 pub fn parse(format: &str, bytes: &[u8]) -> Result<BTreeMap<String, Listing>> {
@@ -229,7 +240,7 @@ pub fn parse(format: &str, bytes: &[u8]) -> Result<BTreeMap<String, Listing>> {
     }
     let mut map = BTreeMap::new();
     for x in rows {
-        if !valid(&x) || map.insert(x.origin.clone(), x).is_some() {
+        if x.curator_key.is_some() || !valid(&x) || map.insert(x.origin.clone(), x).is_some() {
             return invalid();
         }
     }
