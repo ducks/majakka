@@ -1,0 +1,96 @@
+[
+  {
+    "step": 1,
+    "observation": "Empty invitation returned no match.",
+    "matches": 0
+  },
+  {
+    "step": 2,
+    "observation": "One refresh found two Terminal Chat publishers.",
+    "hits": [
+      [
+        "north",
+        "db5e36388e0283e35ffeb56a17bd0344ebbe1660fd2abb9b5360c66cf4f8c358"
+      ],
+      [
+        "south",
+        "fab1beacfb4fc49f7a173d44c41c6bf5219d531a13099511904960d4e8156a39"
+      ]
+    ]
+  },
+  {
+    "step": 3,
+    "observation": "Inspected north and pinned /guide.",
+    "contract": "11111111111111111111111111111112"
+  },
+  {
+    "step": 4,
+    "observation": "Restarted without the file. Reachability unchecked.",
+    "seccomp": true
+  },
+  {
+    "step": 5,
+    "observation": "Inland disagreed. Original address retained.",
+    "rival": "11111111111111111111111111111114"
+  },
+  {
+    "step": 6,
+    "observation": "Review shows /guide \u2192 /new and a revised description.",
+    "before": {
+      "basis": "curated",
+      "changed": null,
+      "contract": "11111111111111111111111111111112",
+      "description": "A synthetic site about Tributary",
+      "kind": "website",
+      "mapping": null,
+      "origin": "north",
+      "path": "/guide",
+      "publisher": "north-key",
+      "revision": null,
+      "title": "Terminal Chat"
+    },
+    "after": {
+      "basis": "curated",
+      "changed": null,
+      "contract": "11111111111111111111111111111115",
+      "description": "New edition",
+      "kind": "website",
+      "mapping": null,
+      "origin": "north",
+      "path": "/new",
+      "publisher": "north-key",
+      "revision": null,
+      "title": "Terminal Chat"
+    }
+  },
+  {
+    "step": 7,
+    "observation": "Accepted once. Replay blocked.",
+    "replay_exit": 5
+  },
+  {
+    "step": 8,
+    "observation": "Delisting survived truncation. Pin and history intact.",
+    "status": "rejected"
+  },
+  {
+    "step": 9,
+    "observation": "Signed pointer differs from simulated old index. Outage distinct.",
+    "controls": [
+      "unknown",
+      "mismatch",
+      "unavailable"
+    ],
+    "pointer": {
+      "outage": "unavailable",
+      "signed_code": "H3dCJFJDLdv8FPVHgWdSRqE3CoV5war7pMCpCvh8YrRY",
+      "simulated_old_code": "EMp9LZM2awHm7QeG6CsKGDNVfmgHehBTSht6RE2uDvhD",
+      "tamper": "rejected",
+      "version": 1
+    }
+  },
+  {
+    "step": 10,
+    "observation": "Repeated from scratch with empty PATH and no Yhteys input."
+  }
+]

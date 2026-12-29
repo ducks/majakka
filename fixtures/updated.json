@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "origin": "south",
+      "title": "Terminal Chat",
+      "description": "Unrelated chat reference",
+      "kind": "website",
+      "basis": "curated",
+      "contract": "11111111111111111111111111111113",
+      "path": "/guide",
+      "publisher": "south-key"
+    },
+    {
+      "origin": "north",
+      "title": "Terminal Chat",
+      "description": "New edition",
+      "kind": "website",
+      "basis": "curated",
+      "contract": "11111111111111111111111111111115",
+      "path": "/new",
+      "publisher": "north-key"
+    }
+  ]
+}

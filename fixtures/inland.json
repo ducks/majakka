@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "origin": "north",
+      "title": "Terminal Chat",
+      "description": "A synthetic site about Tributary",
+      "kind": "website",
+      "basis": "curated",
+      "contract": "11111111111111111111111111111114",
+      "path": "/guide",
+      "publisher": "north-key"
+    }
+  ]
+}
