@@ -1,0 +1,42 @@
+<p>Follow the <a href="/guide/">guide</a> to install Majakka with Cargo and try a first lookup. Append <code>--json</code> last for a single schema 1 document with <code>result</code> or <code>error</code>. Diagnostics go to standard error.</p>
+<h2>01 / Set up a profile</h2>
+<dl>
+<dt>majakka init</dt><dd>Create an address book or reopen the existing one.</dd>
+<dt>majakka source add NAME --file FILE [--format local|atlas|yhteys]</dt><dd>Register a file. The default format is local.</dd>
+<dt>majakka source add NAME --node IP:PORT --atlas INVITATION.json</dt><dd>Check and save a native invitation for a loopback endpoint. Registration stays local.</dd>
+<dt>majakka sync [NAME]</dt><dd>Refresh one source. Only a native sync connects to a node.</dd>
+</dl>
+<h2>02 / Find and save</h2>
+<dl>
+<dt>majakka search QUERY</dt><dd>Return every matching title, description or origin in the cache.</dd>
+<dt>majakka show ID</dt><dd>Inspect one full candidate ID. A changed listing gets a different ID.</dd>
+<dt>majakka pin ID --as NAME [--expect TOKEN]</dt><dd>Save an exact candidate. For a replacement, supply the current pin token from the review. A stale token blocks the change.</dd>
+<dt>majakka resolve NAME [--offline]</dt><dd>Recall the saved contract and path. Lookup always stays local.</dd>
+</dl>
+<p>Use lowercase ASCII letters, digits and hyphens. Separate name segments with a slash. Each segment takes 1–40 characters, up to 80 total.</p>
+<h2>03 / Review</h2>
+<dl>
+<dt>majakka explain NAME</dt><dd>Compare the accepted choice, earlier choices and latest observation.</dd>
+<dt>majakka changes</dt><dd>List pins with pending changes, alternatives or source problems.</dd>
+<dt>majakka doctor</dt><dd>Inspect local source status and counts with paths and endpoints hidden.</dd>
+<dt>majakka export</dt><dd>Print private state as JSON. Keep this backup private.</dd>
+</dl>
+<h2>04 / Read JSON</h2>
+<p>After the guide, inspect your pin in Bash with jq.</p>
+<pre><code>majakka resolve moist/tributary --json | jq .result</code></pre>
+<p>In Nushell with the same profile and binary on your path, use the built-in parser.</p>
+<pre><code>majakka resolve moist/tributary --json | from json | get result</code></pre>
+<h2>05 / Exit codes</h2>
+<dl>
+<dt>0</dt><dd>Success, including several search results.</dd>
+<dt>2</dt><dd>No match, unknown source or stale candidate.</dd>
+<dt>3</dt><dd>Missing local pin.</dd>
+<dt>4</dt><dd>Ambiguous source or candidate ID.</dd>
+<dt>5</dt><dd>Blocked replacement, source conflict or busy profile.</dd>
+<dt>6</dt><dd>Unsupported input, schema or arguments.</dd>
+<dt>7</dt><dd>Operational error such as a missing profile or file.</dd>
+<dt>8</dt><dd>Node connection, timeout or read failure.</dd>
+<dt>9</dt><dd>Unexpected, empty or incompatible response.</dd>
+<dt>10</dt><dd>Pointer or index verification failed.</dd>
+<dt>11</dt><dd>Signed pointer withdrawal.</dd>
+</dl>

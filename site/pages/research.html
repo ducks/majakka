@@ -1,0 +1,16 @@
+<p>Yesterday you saved a site. Today its directory recommends a replacement. Can you still tell exactly where your name points?</p>
+<h2>01 / The lighthouse test</h2>
+<p>The local test begins with an empty directory. A refresh brings in two fictional sites called Terminal Chat. The reader pins the north listing under <code>moist/tributary</code>. After a restart, lookup works even with the source file gone.</p>
+<p>Another curator disagrees. Then the original source changes the description and address. Here are the two synthetic targets in the test.</p>
+<dl>
+<dt>Saved by the reader</dt><dd><code>11111111111111111111111111111112/guide</code></dd>
+<dt>Suggested by the directory</dt><dd><code>11111111111111111111111111111115/new</code></dd>
+</dl>
+<p>Lookup keeps returning the first address until the reader accepts the new candidate with the previous pin token. Replaying that same approval fails. A later removal and a broken update leave the accepted choice intact.</p>
+<h2>02 / What we checked</h2>
+<p>Run the offline experiment from a source checkout with the build dependencies cached.</p>
+<pre><code>make demo</code></pre>
+<p>The generation change is simulated. A populated older index looks plausible in isolation. Comparing its code hash with a signed Atlas pointer reveals a mismatch. An unavailable pointer leaves freshness unknown.</p>
+<h2>03 / A live observation</h2>
+<p>On 29 December 2026, two separate read-only requests retrieved an Atlas pointer and its index. The reader verified the signatures. Replaying the saved response offline helped us fix handling of room links and trailing slashes. The resulting addresses matched Atlas’s own resolver for that snapshot.</p>
+<p>A future test will check both reads on one connection. None of these checks establish whether a listed site is reachable today.</p>

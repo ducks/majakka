@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} · Majakka</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<div class="sheet">
+<button class="skip" hidden>Skip to content</button>
+<header>
+{{brand}}
+<nav aria-label="Main">
+{{nav}}
+<a href="{{directory}}">Directory {{arrow}}</a>
+<button class="toggle" hidden>
+<svg aria-hidden="true" class="moon" viewBox="0 0 36 36" fill="currentColor"><path d="M17 2A16 16 0 1 0 34 23Q13 27 17 2Z"/></svg>
+<svg aria-hidden="true" class="sun" viewBox="0 0 36 36" stroke="currentColor" fill="none" stroke-width="3"><circle cx="18" cy="18" r="8"/><path d="M18 0v6m0 24v6M0 18h6m24 0h6M5 5l4 4m18 18 4 4M5 31l4-4M27 9l4-4"/></svg>
+</button>
+</nav>
+</header>
+<main tabindex="-1">
+{{content}}
+</main>
+<footer>
+{{footer}}
+<a href="{{repo}}">GitHub {{arrow}}</a>
+<button class="reset" hidden>Use system theme</button>
+</footer>
+</div>
+</body>
+</html>

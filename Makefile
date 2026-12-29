@@ -1,6 +1,11 @@
 TARGET := $(or $(CARGO_TARGET_DIR),target)
 .PHONY: help build check demo release-build bench
 help:
+	@echo "site-build     local field manual with supplied fonts"
+	@echo "site-public    static build with self-hosted webfonts"
+	@echo "site-preview   build and serve the manual on loopback"
+	@echo "site-check     verify routes, assets and offline examples"
+	@echo "site-test      run checks and browser review"
 	@echo 'build          debug CLI'
 	@echo 'check          format, lint, tests and lighthouse proof'
 	@echo 'demo           temporary cold reader and target/demo.json'
@@ -22,3 +27,18 @@ release-build:
 	cargo build --release --locked
 bench: release-build
 	python3 scripts/bench.py $(TARGET)/release/majakka
+
+SITE_PORT ?= 8176
+.PHONY: site site-build site-public site-preview site-dev site-check site-test
+site site-build:
+	python3 site/build.py
+site-public:
+	python3 site/build.py --public
+	python3 -B site/check.py --public
+site-dev site-preview: site-build
+	python3 site/serve.py $(SITE_PORT)
+site-check: site-build site-public release-build
+	diff -qr dist/site dist/site-public
+	python3 -B site/check.py --examples
+site-test: site-check
+	node site/browser.cjs

@@ -1,0 +1,12 @@
+<p>A source offers candidates. You choose which sources to consult, when to refresh them and which addresses to keep. Search reads the last successful import.</p>
+<h2>01 / Local lists</h2>
+<p>The guide uses a version 1 JSON list. A curator supplies titles, addresses and descriptions. A label can say who wrote a description or whether a machine produced it. The file alone cannot establish those claims.</p>
+<h2>02 / Atlas</h2>
+<p>An Atlas JSON export from <code>atlasctl show --json</code> carries direct Freenet addresses and subject IDs. It omits signatures and descriptions. Majakka treats these rows as unverified and rejects mixed exports with unsupported locators.</p>
+<p>A native sync uses a Freenet node you select. Majakka checks a signed pointer against a trusted public root and a saved version, then asks for the indicated index. It checks the authorized signing keys, individual records, removals and any app registry. A signed registry can tell Majakka how to open a room inside a shared app.</p>
+<p>The signature identifies a curator’s recommendation. It cannot establish who controls the destination, whether the content is safe or whether a newer index exists. A node may contact peers during sync.</p>
+<h2>03 / Yhteys collections</h2>
+<p>Majakka reads a version 0 collection with a single Freenet location per item matching its display address. Publisher, publication and resource IDs travel with the item. The signed release doesn’t travel with it, so the reader cannot independently verify the publisher from this export.</p>
+<h2>04 / Your address book</h2>
+<p>Refresh with <code>majakka sync</code> when you have one source. With more than one, name the source explicitly. If an update fails, you can still resolve an existing pin. Check <code>majakka doctor</code> for the last attempt and <code>majakka changes</code> for disagreements.</p>
+<p>The external <a href="https://freenet.getmoist.dev/">Freenet Directory</a> lists ecosystem projects. Opening this manual never imports it.</p>

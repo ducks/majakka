@@ -1,0 +1,33 @@
+<h2>Install Majakka</h2>
+<p>Install from <a href="{{crate}}">crates.io</a> with Rust 1.95 or newer and a C toolchain. This guide uses x86-64 Linux.</p>
+<pre><code>cargo install majakka --locked</code></pre>
+<p>Make sure Cargo’s bin directory (usually <code>~/.cargo/bin</code>) is on your PATH.</p>
+<h2>01 / Start fresh</h2>
+<p>Try an offline lookup with Bash and jq. You’ll save one of two fictional listings with the same title, then see what happens when it moves. Run the blocks in order in the same shell. You don’t need a Freenet node or a source checkout.</p>
+<pre><code>export MAJAKKA_HOME=$(mktemp -d)
+majakka init</code></pre>
+<p>The temporary profile keeps this exercise separate from your usual pins. Keep the shell open so the next commands use it.</p>
+<h2>02 / Find both listings</h2>
+<pre><code>cat &gt; "$MAJAKKA_HOME/list.json" &lt;&lt;'JSON'
+{{coast}}
+JSON
+majakka source add coast --file "$MAJAKKA_HOME/list.json"
+majakka sync coast
+majakka search 'terminal chat'</code></pre>
+<p>Look for <code>north</code> and <code>south</code>. Pick north by its origin and inspect its full candidate ID. Check that the path is <code>/guide</code> and the description mentions Tributary.</p>
+<pre><code>id=$(majakka search 'terminal chat' --json |
+  jq -er '.result[] | select(.listing.origin=="north") | .id')
+majakka show "$id"</code></pre>
+<h2>03 / Save your choice</h2>
+<pre><code>majakka pin "$id" --as moist/tributary
+majakka resolve moist/tributary --offline</code></pre>
+<p>Each command starts a new process. The second reads your saved address from disk. It does not check whether the site is online.</p>
+<h2>04 / Change the directory</h2>
+<pre><code>cat &gt; "$MAJAKKA_HOME/list.json" &lt;&lt;'JSON'
+{{updated}}
+JSON
+majakka sync coast
+majakka changes
+majakka explain moist/tributary
+majakka resolve moist/tributary --offline</code></pre>
+<p>Compare <code>accepted</code> with <code>latest</code>. The suggestion ends in <code>/new</code>. Your saved address still ends in <code>/guide</code>. Leaving it alone keeps it that way.</p>

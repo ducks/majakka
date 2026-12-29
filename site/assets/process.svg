@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 140" stroke="currentColor" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="78" cy="56" r="43"/><path d="M52 55Q55 30 78 29M42 82 7 117Q0 130 17 132L52 95M146 74H315L302 61M315 74 302 87M454 74H603L590 61M603 74 590 87M777 74H911"/>
+<path d="M355 123V24Q355 17 362 17H421Q428 17 428 24V123L391 94Z"/>
+<circle cx="697" cy="70" r="58"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M697 0 706 46 735 32 721 61 767 70 721 79 735 108 706 94 697 140 688 94 659 108 673 79 627 70 673 61 659 32 688 46ZM686 70a11 11 0 1 0 22 0a11 11 0 1 0-22 0Z"/>
+<g font-family="Atkinson Hyperlegible,sans-serif" font-weight="bold" font-size="30" text-anchor="middle" fill="currentColor" stroke="none"><text x="208" y="53">Search</text><text x="491" y="53">Pin</text><text x="842" y="53">Resolve</text></g></svg>
