@@ -265,6 +265,50 @@ pub fn parse(format: &str, bytes: &[u8]) -> Result<BTreeMap<String, Listing>> {
     Ok(map)
 }
 
+/// Signed directories carry literal destinations, never app templates.
+/// Decode segments only for validation. Keep the original spelling in the pin.
+pub fn portable_target(contract: &str, path: &str) -> bool {
+    if !base(contract, 32) || path.len() > 512 {
+        return false;
+    }
+    if valid_path(path, None) {
+        return true;
+    }
+    if let Some(resource) = path.strip_prefix("/?room=") {
+        return !resource.is_empty()
+            && bs58::decode(resource).into_vec().is_ok()
+            && valid_path(path, Some(resource));
+    }
+    let Some(route) = path.strip_prefix('/') else {
+        return false;
+    };
+    route.split_terminator('/').all(|part| {
+        let mut decoded = Vec::new();
+        let mut bytes = part.as_bytes();
+        while let Some((&b, tail)) = bytes.split_first() {
+            if b == b'%' {
+                let Some(pair) = tail.get(..2) else {
+                    return false;
+                };
+                let mut octet = [0];
+                if hex::decode_to_slice(pair, &mut octet).is_err() {
+                    return false;
+                }
+                decoded.push(octet[0]);
+                bytes = &tail[2..];
+            } else if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                decoded.push(b);
+                bytes = tail;
+            } else {
+                return false;
+            }
+        }
+        std::str::from_utf8(&decoded).is_ok_and(|s| {
+            safe(s) && !matches!(s, "." | "..") && !s.contains(['/', '\\', '%', '?', '#', ':'])
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::valid_path;

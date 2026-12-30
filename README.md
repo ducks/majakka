@@ -16,6 +16,17 @@ Make sure Cargo's bin directory (normally ~/.cargo/bin) is on PATH.
 The examples below use files from https://github.com/ducks/majakka.
 Run them from the repository root.
 
+## Portable directories (local feature branch)
+
+Run make portable from the checkout for an offline, two-profile example.
+See docs/portable.md for the signed format, key recovery and copyable
+Bash and Nushell walkthroughs. Build this branch to use these commands.
+The initial crates.io version predates them.
+
+Use directory export with explicit public names to share a signed snapshot.
+Plain export dumps private profile data. Keep it local. Back up an existing
+profile before directory trust upgrades its state format to version 2.
+
 ## Read Atlas directly
 
 Use a fresh profile and a loopback IP and port you have explicitly
@@ -148,12 +159,12 @@ No URL generation. See docs/trust.md for format, validation and limits.
 |2|No match, unknown source or stale candidate|
 |3|Missing local pin|
 |4|Multiple sources for bare sync or candidate ID collision|
-|5|Blocked replacement, disputed revision, busy profile or source conflict|
+|5|Blocked replacement, untrusted signer, stale preview, disputed revision, busy profile or source conflict|
 |6|Unsupported input, schema or arguments|
 |7|Operational error including missing profile or file|
 |8|Node connection, read or timeout failure|
 |9|Unexpected, empty or incompatible response|
-|10|Pointer or index verification failed|
+|10|Directory signature, pointer or index verification failed|
 |11|Signed pointer withdrawal|
 
 ## Other builds

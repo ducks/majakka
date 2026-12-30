@@ -1,4 +1,6 @@
 /target/
+directory.key
+/scripts/__pycache__/
 /dist/
 /site/node_modules/
 /site/private-fonts/

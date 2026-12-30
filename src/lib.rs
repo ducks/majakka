@@ -2,6 +2,7 @@
 mod atlas_common;
 mod input;
 mod native;
+mod portable;
 mod store;
 use input::{Listing, name};
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,10 @@ pub enum Error {
     Response,
     Proof,
     Withdrawn,
+    UntrustedSigner,
+    Rollback,
+    RevisionConflict,
+    StalePreview,
 }
 type Result<T> = std::result::Result<T, Error>;
 impl From<std::io::Error> for Error {
@@ -52,6 +57,8 @@ struct Source {
     file: PathBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     native: Option<native::Native>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    portable: Option<portable::Trust>,
     format: String,
     observed: Option<u64>,
     attempt: Option<u64>,
@@ -65,6 +72,8 @@ struct Choice {
     observed: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     atlas_index: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    directory: Option<portable::Checkpoint>,
 }
 #[derive(Serialize, Deserialize)]
 struct Pin {
@@ -82,6 +91,14 @@ fn id(source: &str, row: &Listing) -> String {
 fn summary(s: &Source) -> Value {
     let mut out = json!({"format":s.format,"status":s.status,"last_observed":s.observed,
         "last_attempt":s.attempt,"count":s.rows.len(),"freshness":"unknown","assurance":"unverified local file"});
+    if let Some(trust) = &s.portable {
+        out["directory"] = json!(trust);
+        out["assurance"] = json!(if trust.accepted.is_some() {
+            "signed directory snapshot"
+        } else {
+            "no verified snapshot"
+        });
+    }
     if let Some(n) = &s.native {
         out["atlas"] = n.evidence();
         out["assurance"] = if s.observed.is_some() {
@@ -111,6 +128,7 @@ impl State {
                         source: key.clone(),
                         listing: x.clone(),
                         observed: s.observed.ok_or(Error::Io)?,
+                        directory: s.portable.as_ref().and_then(|t| t.accepted.clone()),
                         atlas_index: s
                             .native
                             .as_ref()
@@ -144,11 +162,15 @@ impl State {
                     && (y.origin == x.origin || y.title == x.title)
                     && (x.contract != y.contract || x.path != y.path)
                 {
-                    alternatives.push(json!({"source":key,"id":id(key,y),"origin":y.origin,"status":other.status}));
+                    alternatives.push(json!({"source":key,"id":id(key,y),"origin":y.origin,
+                        "status":other.status,"contract":y.contract,"path":y.path}));
                 }
             }
         }
         let mut out = json!({"alias":alias,"contract":x.contract,"path":x.path,"source":a.source,"origin":x.origin,"kind":x.kind,"basis":"reader pin","token":digest((alias,p)),"reachability":"unchecked","evidence":summary(s),"last_snapshot":decision,"alternatives":alternatives});
+        if let Some(directory) = &a.directory {
+            out["pinned_directory"] = json!(directory);
+        }
         if full {
             out["accepted"] = json!(a);
             out["previous"] = json!(p.history);
@@ -158,6 +180,9 @@ impl State {
     }
     fn sync(&mut self, key: &str) -> Result<Value> {
         let s = self.sources.get_mut(key).ok_or(Error::NoMatch)?;
+        if s.portable.is_some() {
+            return Err(Error::Conflict);
+        }
         s.attempt = Some(
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -345,7 +370,13 @@ impl State {
     }
 }
 pub fn run(args: &[&str]) -> Result<Value> {
+    if let ["directory", "inspect", file] = args {
+        return portable::inspect(file);
+    }
     let (store, mut state) = store::Store::open(args == ["init"])?;
+    if let ["directory", rest @ ..] = args {
+        return portable::run(&store, &mut state, rest);
+    }
     let result = state.apply(args);
     if (args == ["sync"] && state.sources.len() == 1)
         || matches!(args, ["sync", key] if state.sources.contains_key(*key))
