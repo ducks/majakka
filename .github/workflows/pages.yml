@@ -44,6 +44,10 @@ jobs:
         run: |
           MAJAKKA_FONTS="$RUNNER_TEMP/fonts" python3 site/build.py --public
           python3 -B site/check.py --public
+      - uses: ducks/generalpurpose.design/analytics@4c8620a5da77fcbe4e630ec762e6284721598c8b
+        with:
+          directory: dist/site-public
+          hostname: majakka.getmoist.dev
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: dist/site-public
