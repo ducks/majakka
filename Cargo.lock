@@ -77,7 +77,6 @@ dependencies = [
  "constant_time_eq",
  "cpufeatures 0.3.2",
  "digest 0.11.3",
- "serde",
 ]
 
 [[package]]
@@ -394,6 +393,7 @@ checksum = "70e796c081cee67dc755e1a36a0a172b897fab85fc3f6bc48307991f64e4eca9"
 dependencies = [
  "curve25519-dalek",
  "ed25519",
+ "rand_core 0.6.4",
  "serde",
  "sha2",
  "subtle",
@@ -442,18 +442,6 @@ checksum = "4f1baf0dbf96932ec9a3038d57900329c015b0bfb7b63d904f3bc27e2b02a096"
 dependencies = [
  "bitflags 1.3.2",
  "rustc_version",
-]
-
-[[package]]
-name = "fn-atlas-common"
-version = "0.1.0"
-source = "git+https://github.com/freenet/atlas?rev=d32989248692b65666329be40984b4257ccfb061#d32989248692b65666329be40984b4257ccfb061"
-dependencies = [
- "blake3",
- "bs58",
- "ciborium",
- "ed25519-dalek",
- "serde",
 ]
 
 [[package]]
@@ -908,11 +896,11 @@ dependencies = [
  "bs58",
  "ciborium",
  "ed25519-dalek",
- "fn-atlas-common",
  "freenet-migrate",
  "freenet-stdlib",
  "hex",
  "libc",
+ "rand_core 0.6.4",
  "serde",
  "serde_json",
  "tempfile",

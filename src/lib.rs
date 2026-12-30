@@ -1,3 +1,5 @@
+#[allow(dead_code, unused_imports, clippy::collapsible_if)]
+mod atlas_common;
 mod input;
 mod native;
 mod store;

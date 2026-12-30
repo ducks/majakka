@@ -2,12 +2,12 @@
 //! when the corresponding index cannot be read.
 mod transport;
 
+use crate::atlas_common::{IndexParams, IndexState, Locator, RecordBody, canonical};
 use crate::{
     Error, Result,
     input::{self, Listing},
     invalid, store,
 };
-use atlas_common::{IndexParams, IndexState, Locator, RecordBody, canonical};
 use ed25519_dalek::VerifyingKey;
 use freenet_migrate::{
     contract_id_from_code_hash,

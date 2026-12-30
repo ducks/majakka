@@ -5,6 +5,17 @@ give its exact contract and path a private name, then see what changed
 when the directory moves on. Only explicit sync of a configured native
 source contacts a node. The file adapters and lookup commands stay offline.
 
+## Install
+
+On x86-64 Linux with Rust 1.95 or newer and a C toolchain, run
+
+    cargo install majakka --locked
+    majakka --help
+
+Make sure Cargo's bin directory (normally ~/.cargo/bin) is on PATH.
+The examples below use files from https://github.com/ducks/majakka.
+Run them from the repository root.
+
 ## Read Atlas directly
 
 Use a fresh profile and a loopback IP and port you have explicitly
@@ -15,8 +26,6 @@ listings. The first node test and offline replay are documented in
 docs/reader-probe.md. Refresh an older cache with an explicit sync to
 include newly supported app routes and trailing-slash addresses.
 
-    make release-build
-    export PATH="${CARGO_TARGET_DIR:-target}/release:$PATH"
     export MAJAKKA_HOME=$(mktemp -d)
     majakka init
     majakka source add atlas --node "${NODE:?set IP:PORT}" \
@@ -42,8 +51,7 @@ one configured source. No curator credentials, exports or atlasctl needed.
 ## Run the lighthouse test
 
 From this directory on x86-64 Linux with stable Rust, Make and Python 3.11+,
-run the following. A cold build needs crates.io and the pinned Atlas
-source from GitHub. A temporary build directory helps on machines with
+run the following. A cold build needs crates.io. A temporary build directory helps on machines with
 little disk space. The SDK dependency tree requires Rust 1.95 or later.
 
     export CARGO_TARGET_DIR=$(mktemp -d)
@@ -160,3 +168,17 @@ publishes anything. See research/landscape.md, research/baseline.md,
 research/specimens.md, docs/adr/0001-reader-boundary.md and
 docs/reader-probe.md. The initial verdict and measurements are in research/review.md. See
 docs/adr/0002-native-atlas.md for subsequent integration work.
+
+## Website
+
+Use make site-preview for the local field manual. The supplied fonts
+stay outside Git. Use make site-public for a standalone webfont
+build. See site/README.md for the kit, routes, screenshots and checks.
+
+## License
+
+Majakka is MIT licensed. The bundled Atlas common module in
+src/atlas_common is LGPL-3.0-only. See its NOTICE for the upstream
+revision and local adaptations. The Yhteys fixture retains its MIT
+notice in fixtures/collection.NOTICE. Site artwork and fonts are
+outside the crate and excluded from the code license.
