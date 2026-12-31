@@ -116,3 +116,14 @@ Only directory apply updates these rows. Source sync cannot refresh them.
 The current trust choice, last accepted checkpoint and checkpoint at pin
 time are separate evidence. Plain export contains this metadata and private
 names. The signing seed lives separately in directory.key.
+
+## Freenet delivery
+
+Following upgrades the profile to v3. The registered website contract
+identifies a delivery location. A separately supplied fingerprint pins
+the directory signer. Neither a gateway response nor a website update
+can select a new signer. Download verifies a candidate and saves it
+separately from accepted rows. Only explicit apply promotes it.
+Authenticated addresses do not establish Yhteys authorship or even
+the existence of the linked bytes. Resolution reports unknown freshness
+even after a successful fetch. See docs/follow.md for controls and recovery.

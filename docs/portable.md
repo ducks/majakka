@@ -7,7 +7,7 @@ about publisher identity, reachability, withheld updates or site contents.
 
 ## Start clean
 
-Use the feature checkout on Linux x86-64 with Rust 1.95+, a C toolchain,
+Use the repository checkout on Linux x86-64 with Rust 1.95+, a C toolchain,
 Make and Python 3.11+. Run from the repository root. Run make build once
 to fetch dependencies. With a populated cache, CARGO_NET_OFFLINE=true make
 portable runs the two-profile proof. Its child processes run under a Linux
@@ -179,8 +179,10 @@ Search SOURCE/NAME selects by substring. Inspect the full candidate before
 pinning. Conflicts list other sources' candidate IDs for show. Changes and
 explain show previous decisions, competing destinations and the latest row.
 A private pin retains its original checkpoint and target until explicit
-replacement with pin --expect. Lookups never open a destination. Only
-explicit native sync may use a node. Directory commands do no network I/O.
+replacement with pin --expect. Lookups never open a destination. The
+file commands here work offline. See docs/follow.md for the separate
+directory fetch and private-lab publish operations. Native Atlas sync
+also uses a node. Following a contract requires a new source namespace.
 
 Use --json last for schema 1. Exit 5 covers lock, trust and review conflicts.
 The reason field distinguishes UntrustedSigner, Rollback, RevisionConflict

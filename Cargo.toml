@@ -25,6 +25,7 @@ tokio-tungstenite = "0.27"
 freenet-migrate = { version = "=0.8.0", default-features = false }
 ed25519-dalek = { version = "2", features = ["serde"] }
 hex = "0.4"
+ureq = { version = "3.6", default-features = false }
 
 [profile.dev]
 debug = 0

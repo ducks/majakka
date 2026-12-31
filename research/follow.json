@@ -1,0 +1,73 @@
+{
+  "scope": "Observed in disposable loopback lab, December 30 2026 Pacific. Addresses expired at shutdown.",
+  "tools": {
+    "freenet": "1.0.0",
+    "fdev": "0.3.344"
+  },
+  "command": "nix develop .#lab --command make follow-live",
+  "logical_id": "placeville/flood-1",
+  "entry": "moist/news",
+  "address": "9RWWPuxvfokAWpYDP9gERiYdsYCAYFzYeTBREncj6sx9/directory.json",
+  "fingerprint": "80db286fb0c9f9e5fe6be34d8b0942588f310e72096dbb11b99589b5f64f3d62",
+  "revisions": [
+    {
+      "revision": "A",
+      "sequence": 1,
+      "destination": "E3JvRM5JLu6miSxXeT1NHb6X7zC1ujoG5RSMxYTKVv5g/news/flood-1.html",
+      "content_sha256": "53f0e88e811caae8f810c19da1d7f44ad67fc317019e588105e38a11bb4571c4",
+      "directory_bytes": 472,
+      "file_blake3": "6c698d61d1481298a62aba83d6751a4053d04f492c2ec948db4e58290210aa81",
+      "signed_message_blake3": "fc1aead99bd85d2259030e9af4137a047e022f59f097610f198f7b3809b7a41a"
+    },
+    {
+      "revision": "B",
+      "sequence": 2,
+      "destination": "BZgfkfBA72XUPwWb1rbbUWqijrxNqsZCGRAeWNNBp2rR/news/flood-1.html",
+      "content_sha256": "84e8be840810a932491d26e0c0b344d5ab89676d72f8c818f3b47e336ca5a81d",
+      "directory_bytes": 475,
+      "file_blake3": "8b7fe85839df1c27367f9b293956488a31e0513a6ee1618abfe7bd3011a72e29",
+      "signed_message_blake3": "7713a719843c0ab81e1686f0975f7c80ac49debf54b657c20ad569ac89c887c8"
+    }
+  ],
+  "preview": [
+    {
+      "action": "add",
+      "from": null,
+      "name": "moist/alerts",
+      "to": {
+        "contract": "BZgfkfBA72XUPwWb1rbbUWqijrxNqsZCGRAeWNNBp2rR",
+        "path": "/news/flood-1.html"
+      }
+    },
+    {
+      "action": "move",
+      "from": {
+        "contract": "E3JvRM5JLu6miSxXeT1NHb6X7zC1ujoG5RSMxYTKVv5g",
+        "path": "/news/flood-1.html"
+      },
+      "name": "moist/news",
+      "to": {
+        "contract": "BZgfkfBA72XUPwWb1rbbUWqijrxNqsZCGRAeWNNBp2rR",
+        "path": "/news/flood-1.html"
+      }
+    },
+    {
+      "action": "remove",
+      "from": {
+        "contract": "E3JvRM5JLu6miSxXeT1NHb6X7zC1ujoG5RSMxYTKVv5g",
+        "path": "/news/flood-1.html"
+      },
+      "name": "moist/map",
+      "to": null
+    }
+  ],
+  "checks": {
+    "profile_and_peer_isolation": "separate directories, processes and keys on one host",
+    "independent_channel": "simulated with local keygen output",
+    "reader": "verified Ed25519, revision, signed message digest and file digest on peer 3",
+    "offline": "peer 2 stopped, SIGSYS socket control passed, private/bridge A, moist/news B",
+    "cold": "fresh profile on empty peer 4 received B and exact bulletin bytes",
+    "content": "gateway bytes compared with synthetic files, no Yhteys signature or downstream verification"
+  },
+  "caveat": "Two earlier immediate updates returned exit 8. Three fresh lab runs with a two-second pause before update passed. Cause unconfirmed."
+}
