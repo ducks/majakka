@@ -1,6 +1,8 @@
 use super::*;
+use crate::atlas_common::{
+    IndexEntry, KeyAuth, KeyAuthBody, Kind, SignedRecord, SubjectId, Tombstone,
+};
 use crate::{Source, State};
-use atlas_common::{IndexEntry, KeyAuth, KeyAuthBody, Kind, SignedRecord, SubjectId, Tombstone};
 use ed25519_dalek::{Signer, SigningKey};
 use freenet_migrate::pointer::{pointer_contract_id, pointer_params, pointer_signing_message};
 use freenet_stdlib::prelude::ContractInstanceId;
@@ -216,7 +218,7 @@ fn reject_missing_tampered_and_replayed_records() {
 }
 
 fn app_index(template: &str, path: &str, version: u64, container: u8) -> IndexState {
-    use atlas_common::{AppRecord, AppRegistry, AppRegistryBody};
+    use crate::atlas_common::{AppRecord, AppRegistry, AppRegistryBody};
     let mut state = index(1, 17);
     let record = state
         .records

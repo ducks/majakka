@@ -1,3 +1,4 @@
+use majakka::Error;
 use serde_json::{Value, json};
 use std::io::{self, Write};
 const HELP: &str = "majakka COMMAND [--json]
@@ -6,7 +7,49 @@ const HELP: &str = "majakka COMMAND [--json]
   source add NAME --node IP:PORT --atlas INVITATION.json
   sync [NAME] | search QUERY | show ID
   pin ID --as NAME [--expect TOKEN]
-  resolve NAME [--offline] | explain NAME";
+  resolve NAME [--offline] | explain NAME
+  directory keygen | directory fingerprint
+  directory export SOURCE REV FILE PUBLIC=ALIAS... | directory export SOURCE REV FILE --empty
+  directory inspect FILE
+  directory trust SOURCE FINGERPRINT [--replace OLD_FINGERPRINT]
+  directory preview FILE | directory apply FILE --expect TOKEN";
+
+fn review(v: &Value) -> String {
+    let address = |target: &Value| match (target["contract"].as_str(), target["path"].as_str()) {
+        (Some(contract), Some(path)) => format!("{contract}{path}"),
+        _ => "—".to_string(),
+    };
+    let mut lines = vec![
+        format!(
+            "{} · {} · revision {}",
+            v["source"].as_str().unwrap(),
+            v["status"].as_str().unwrap(),
+            v["incoming"]["revision"]
+        ),
+        format!("Signer  {}", v["incoming"]["fingerprint"].as_str().unwrap()),
+    ];
+    for item in v["changes"].as_array().unwrap() {
+        lines.push(format!(
+            "{} {}  {} → {}",
+            item["action"].as_str().unwrap(),
+            item["name"].as_str().unwrap(),
+            address(&item["from"]),
+            address(&item["to"])
+        ));
+    }
+    for (name, others) in v["conflicts"].as_object().unwrap() {
+        for (source, id) in others.as_object().unwrap() {
+            lines.push(format!(
+                "Conflict with {source}/{name} · inspect with majakka show {}",
+                id.as_str().unwrap()
+            ));
+        }
+    }
+    if v["status"] == "preview" {
+        lines.push(format!("Apply token  {}", v["token"].as_str().unwrap()));
+    }
+    lines.join("\n")
+}
 
 fn human(command: &str, v: &Value) -> String {
     let text = |x: &Value| x.as_str().unwrap_or("?").to_string();
@@ -43,6 +86,7 @@ fn human(command: &str, v: &Value) -> String {
             v["alternatives"].as_array().unwrap().len(),
             text(&v["token"])
         ),
+        "directory" if v.get("changes").is_some() => review(v),
         "init" => text(v),
         _ => serde_json::to_string_pretty(v).unwrap(),
     }
@@ -60,27 +104,38 @@ fn main() {
             return;
         }
         Some([] | ["--help"]) => (json!({"schema":1,"result":HELP}), 0),
-        words => match words.ok_or(majakka::Error::Input).and_then(majakka::run) {
+        words => match words.ok_or(Error::Input).and_then(majakka::run) {
             Ok(v) => (json!({"schema":1,"result":v}), 0),
             Err(e) => {
                 let hint = match e {
-                    majakka::Error::Conflict => {
-                        "check the pin token, source status or profile lock"
+                    Error::UntrustedSigner => {
+                        "verify the source and fingerprint independently before trusting it"
                     }
-                    majakka::Error::Input => "check arguments, schema, identifiers and paths",
-                    majakka::Error::Io => "check init, local permissions and source availability",
-                    majakka::Error::MissingPin => "no exact local alias",
-                    majakka::Error::NoMatch => {
-                        "no matching source or listing, inspect the current snapshot"
-                    }
-                    majakka::Error::Ambiguous => "specify a single source or unique candidate",
-                    majakka::Error::Node => "node read failed or timed out",
-                    majakka::Error::Proof => "Atlas pointer or index verification failed",
-                    majakka::Error::Withdrawn => "Atlas pointer withdrawn",
-                    majakka::Error::Response => "unexpected, empty or unsupported node response",
+                    Error::Rollback => "revision is older than the accepted snapshot",
+                    Error::RevisionConflict => "different content at the accepted revision",
+                    Error::StalePreview => "review the directory again before applying",
+                    Error::Conflict => "check the pin token, source status or profile lock",
+                    Error::Input => "check arguments, schema, identifiers and paths",
+                    Error::Io => "check init, local permissions and source availability",
+                    Error::MissingPin => "no exact local alias",
+                    Error::NoMatch => "no matching source or listing, inspect the current snapshot",
+                    Error::Ambiguous => "specify a single source or unique candidate",
+                    Error::Node => "node read failed or timed out",
+                    Error::Proof => "directory signature or Atlas verification failed",
+                    Error::Withdrawn => "Atlas pointer withdrawn",
+                    Error::Response => "unexpected, empty or unsupported node response",
                 };
                 eprintln!("majakka {e:?} — {hint}");
-                (json!({"schema":1,"error":format!("{e:?}")}), e as i32)
+                match e {
+                    Error::UntrustedSigner
+                    | Error::Rollback
+                    | Error::RevisionConflict
+                    | Error::StalePreview => (
+                        json!({"schema":1,"error":"Conflict","reason":format!("{e:?}")}),
+                        Error::Conflict as i32,
+                    ),
+                    _ => (json!({"schema":1,"error":format!("{e:?}")}), e as i32),
+                }
             }
         },
     };

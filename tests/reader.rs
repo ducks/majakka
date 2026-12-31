@@ -126,6 +126,7 @@ fn selection_and_concurrency() {
     let lock = fs::File::open(r.0.path().join("lock")).unwrap();
     lock.lock().unwrap();
     r.call(&["sync", "a"], 5);
+    lock.unlock().unwrap();
     drop(lock);
     fs::write(r.0.path().join(".tmp-orphan"), b"{").unwrap();
     r.call(&["resolve", "a"], 0);

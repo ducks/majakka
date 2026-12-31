@@ -63,7 +63,7 @@ impl Store {
         } else {
             serde_json::from_slice::<State>(&read(&path, MAX)?)?
         };
-        if state.version != 1 {
+        if !matches!(state.version, 1 | 2) {
             return invalid();
         }
         Ok((
@@ -73,6 +73,9 @@ impl Store {
             },
             state,
         ))
+    }
+    pub fn signing_path(&self) -> PathBuf {
+        self.root.join("directory.key")
     }
     pub fn save(&self, state: &State) -> Result<()> {
         let bytes = serde_json::to_vec(state)?;
@@ -87,4 +90,22 @@ impl Store {
         File::open(&self.root)?.sync_all()?;
         Ok(())
     }
+}
+
+/// Publish a complete file without replacing an existing key or export.
+pub fn create(path: &Path, data: &[u8]) -> Result<()> {
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut f = tempfile::NamedTempFile::new_in(parent)?;
+    f.write_all(data)?;
+    f.as_file().sync_all()?;
+    f.persist_noclobber(path)
+        .map_err(|e| match e.error.kind() {
+            std::io::ErrorKind::AlreadyExists => Error::Conflict,
+            _ => Error::Io,
+        })?;
+    File::open(parent)?.sync_all()?;
+    Ok(())
 }

@@ -9,6 +9,7 @@ help:
 	@echo 'build          debug CLI'
 	@echo 'check          format, lint, tests and lighthouse proof'
 	@echo 'demo           temporary cold reader and target/demo.json'
+	@echo 'portable       two-profile signed directory proof with socket denial'
 	@echo 'release-build  optimized local binary'
 	@echo 'bench          synthetic process measurements'
 build:
@@ -19,9 +20,13 @@ check:
 	cargo test --locked
 	python3 -B scripts/test_directory.py
 	$(MAKE) demo
+	$(MAKE) portable
+.PHONY: portable
+portable: build
+	python3 -B scripts/portable.py $(TARGET)/debug/majakka
 demo: build
 	cargo build --locked --example pointer_control
-	python3 scripts/demo.py $(TARGET)/debug/majakka $(TARGET)/debug/examples/pointer_control $(TARGET)/demo.json
+	python3 -B scripts/demo.py $(TARGET)/debug/majakka $(TARGET)/debug/examples/pointer_control $(TARGET)/demo.json
 	cmp research/demo.json $(TARGET)/demo.json
 release-build:
 	cargo build --release --locked

@@ -106,3 +106,13 @@ A newly unsupported pinned row is distinct from a signed tombstone.
 The accepted choice records its Atlas index and the resolved address.
 A new mapping changes the candidate ID even if the entry version stays
 fixed. An unchanged pin can still serve different content.
+
+## Portable directories
+
+The path limits above describe file adapters. The separate signed format in
+docs/portable.md also supports literal River room queries and checked percent
+escapes. Directory trust binds a source name to a reader-selected fingerprint.
+Only directory apply updates these rows. Source sync cannot refresh them.
+The current trust choice, last accepted checkpoint and checkpoint at pin
+time are separate evidence. Plain export contains this metadata and private
+names. The signing seed lives separately in directory.key.

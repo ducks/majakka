@@ -1,0 +1,7 @@
+Atlas common, Freenet contributors
+https://github.com/freenet/atlas/tree/d32989248692b65666329be40984b4257ccfb061/common
+LGPL-3.0-only. See LICENSE-LGPL.md and LICENSE-GPL.
+
+Adapted 2026-12-29 for inclusion in Majakka. Renamed lib.rs to mod.rs,
+qualified crate references, restricted RNG helpers to tests and used
+rand_core directly for OsRng. Formatted with the host project's rustfmt.
