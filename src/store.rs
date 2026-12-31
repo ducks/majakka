@@ -63,7 +63,7 @@ impl Store {
         } else {
             serde_json::from_slice::<State>(&read(&path, MAX)?)?
         };
-        if !matches!(state.version, 1 | 2) {
+        if !matches!(state.version, 1..=3) {
             return invalid();
         }
         Ok((

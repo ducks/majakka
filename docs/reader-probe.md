@@ -31,8 +31,8 @@ is loaded. Nodes requiring a grant may refuse the request.
       --atlas config/atlas.json
     majakka doctor --json
 
-Registration is local. Keep this profile for later comparisons. Use this
-branch's binary for the profile. Older builds do not understand native
+Registration is local. Keep this profile for later comparisons. Use a binary that understands
+the profile version (see docs/follow.md). Older builds do not understand native
 source state.
 
 ## Explicit network step

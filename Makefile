@@ -10,6 +10,10 @@ help:
 	@echo 'check          format, lint, tests and lighthouse proof'
 	@echo 'demo           temporary cold reader and target/demo.json'
 	@echo 'portable       two-profile signed directory proof with socket denial'
+	@echo "follow         simulated signed directory gateway tests"
+	@echo "follow-walk    Bash and Nushell fixture walkthroughs"
+	@echo "follow-smoke   private Freenet website transport check"
+	@echo "follow-live    private Freenet Placeville proof"
 	@echo 'release-build  optimized local binary'
 	@echo 'bench          synthetic process measurements'
 build:
@@ -21,6 +25,18 @@ check:
 	python3 -B scripts/test_directory.py
 	$(MAKE) demo
 	$(MAKE) portable
+	$(MAKE) follow
+.PHONY: follow follow-live follow-smoke follow-walk
+
+follow-walk: build
+	python3 -B scripts/follow.py $(TARGET)/debug/majakka bash
+	python3 -B scripts/follow.py $(TARGET)/debug/majakka nu
+follow: build
+	python3 -B scripts/follow.py $(TARGET)/debug/majakka
+follow-live: build
+	ulimit -c 0 && unshare -Urn python3 -B scripts/follow_live.py $(TARGET)/debug/majakka
+follow-smoke:
+	unshare -Urn python3 -B scripts/lab.py
 .PHONY: portable
 portable: build
 	python3 -B scripts/portable.py $(TARGET)/debug/majakka

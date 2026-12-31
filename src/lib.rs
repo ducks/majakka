@@ -92,7 +92,7 @@ fn summary(s: &Source) -> Value {
     let mut out = json!({"format":s.format,"status":s.status,"last_observed":s.observed,
         "last_attempt":s.attempt,"count":s.rows.len(),"freshness":"unknown","assurance":"unverified local file"});
     if let Some(trust) = &s.portable {
-        out["directory"] = json!(trust);
+        out["directory"] = trust.summary();
         out["assurance"] = json!(if trust.accepted.is_some() {
             "signed directory snapshot"
         } else {
@@ -361,15 +361,35 @@ impl State {
                 }
                 Ok(json!(reports))
             }
-            ["doctor"] => Ok(
-                json!({"sources":self.sources.iter().map(|(k,v)|(k,summary(v))).collect::<BTreeMap<_,_>>(),"pins":self.pins.len(),"network":if self.sources.values().any(|s|s.native.is_some()){"explicit sync only"}else{"disabled"}}),
-            ),
+            ["doctor"] => {
+                let native = self.sources.values().any(|s| s.native.is_some());
+                let follows = self.sources.values().any(|s| {
+                    s.portable
+                        .as_ref()
+                        .is_some_and(portable::Trust::fetch_enabled)
+                });
+                let network = match (native, follows) {
+                    (true, true) => "explicit directory fetch or native sync",
+                    (true, false) => "explicit sync only",
+                    (false, true) => "explicit directory fetch only",
+                    _ => "disabled",
+                };
+                let sources = self
+                    .sources
+                    .iter()
+                    .map(|(k, v)| (k, summary(v)))
+                    .collect::<BTreeMap<_, _>>();
+                Ok(json!({"sources":sources,"pins":self.pins.len(),"network":network}))
+            }
             ["export"] => Ok(json!(self)),
             _ => invalid(),
         }
     }
 }
 pub fn run(args: &[&str]) -> Result<Value> {
+    if let ["directory", "plan", file, "--address", address] = args {
+        return portable::plan(file, address);
+    }
     if let ["directory", "inspect", file] = args {
         return portable::inspect(file);
     }

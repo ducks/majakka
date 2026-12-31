@@ -1,4 +1,5 @@
 //! Offline signed directories. Trust is set by the reader, never by the envelope.
+mod delivery;
 use crate::{Error, Listing, Result, Source, State, digest, input, invalid, name, store};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -49,6 +50,8 @@ pub(super) struct Checkpoint {
 pub(super) struct Trust {
     fingerprint: String,
     pub(super) accepted: Option<Checkpoint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    delivery: Option<delivery::Subscription>,
 }
 
 fn segment(s: &str) -> bool {
@@ -189,9 +192,14 @@ fn trust(state: &mut State, source: &str, fp: &str, replace: Option<&str>) -> Re
     decode::<32>(fp)?;
     if let Some(s) = state.sources.get_mut(source) {
         let t = s.portable.as_mut().ok_or(Error::Conflict)?;
-        if t.fingerprint != fp {
+        let revoked = t.delivery.as_ref().is_some_and(|d| d.revoked);
+        if t.fingerprint != fp || revoked {
             if replace != Some(t.fingerprint.as_str()) {
                 return Err(Error::Conflict);
+            }
+            if let Some(d) = &mut t.delivery {
+                d.clear_pending();
+                d.revoked = false;
             }
             t.fingerprint = fp.into();
             // Keep the previous evidence and revision floor until a new apply.
@@ -216,13 +224,14 @@ fn trust(state: &mut State, source: &str, fp: &str, replace: Option<&str>) -> Re
                 portable: Some(Trust {
                     fingerprint: fp.into(),
                     accepted: None,
+                    delivery: None,
                 }),
                 ..Default::default()
             },
         );
     }
     // A v1 writer would silently discard the trust binding on its next save.
-    state.version = 2;
+    state.version = state.version.max(2);
     Ok(json!({"source":source,"trusted":fp}))
 }
 
@@ -236,22 +245,38 @@ fn target(x: &Listing) -> Target {
 fn update(state: &mut State, file: &str, expected: Option<&str>) -> Result<Value> {
     let (body, check) = load(file)?;
     let source = &body.source;
-    let s = state.sources.get(source).ok_or(Error::UntrustedSigner)?;
-    let t = s.portable.as_ref().ok_or(Error::Conflict)?;
-    if t.fingerprint != check.fingerprint {
+    if state
+        .sources
+        .get(source)
+        .and_then(|s| s.portable.as_ref())
+        .is_some_and(|t| t.delivery.is_some())
+    {
+        return Err(Error::Conflict);
+    }
+    review(state, body, check, expected)
+}
+
+fn validate(t: &Trust, check: &Checkpoint) -> Result<()> {
+    if t.fingerprint != check.fingerprint || t.delivery.as_ref().is_some_and(|d| d.revoked) {
         return Err(Error::UntrustedSigner);
     }
-    let same = t.accepted.as_ref() == Some(&check);
-    if let Some(last) = &t.accepted
-        && !same
-        && check.revision <= last.revision
-    {
-        return Err(if check.revision == last.revision {
-            Error::RevisionConflict
-        } else {
-            Error::Rollback
-        });
+    if let Some(last) = &t.accepted {
+        delivery::progress(last, check)?;
     }
+    Ok(())
+}
+
+fn review(
+    state: &mut State,
+    body: Body,
+    check: Checkpoint,
+    expected: Option<&str>,
+) -> Result<Value> {
+    let source = &body.source;
+    let s = state.sources.get(source).ok_or(Error::UntrustedSigner)?;
+    let t = s.portable.as_ref().ok_or(Error::Conflict)?;
+    validate(t, &check)?;
+    let same = t.accepted.as_ref() == Some(&check);
     let mut changes = Vec::new();
     let mut conflicts = BTreeMap::<&str, BTreeMap<&str, String>>::new();
     for (key, to) in &body.entries {
@@ -279,6 +304,9 @@ fn update(state: &mut State, file: &str, expected: Option<&str>) -> Result<Value
     let token = digest((&t.accepted, &check, &conflicts));
     let mut report = json!({"source":source,"previous":t.accepted,"incoming":check,"changes":changes,"conflicts":conflicts,
         "status":if same {"unchanged"} else {"preview"},"token":token});
+    if let Some(d) = &t.delivery {
+        report["delivery"] = d.summary();
+    }
     if let Some(expected) = expected
         && !same
     {
@@ -312,8 +340,14 @@ fn update(state: &mut State, file: &str, expected: Option<&str>) -> Result<Value
                 (origin, row)
             })
             .collect();
+        if let Some(d) = &mut t.delivery {
+            d.accept();
+            report["delivery"] = d.summary();
+        }
         t.accepted = Some(check);
-        s.attempt = Some(now);
+        if t.delivery.is_none() {
+            s.attempt = Some(now);
+        }
         s.observed = Some(now);
         s.status = "imported".into();
         report["status"] = json!("applied");
@@ -321,8 +355,38 @@ fn update(state: &mut State, file: &str, expected: Option<&str>) -> Result<Value
     Ok(report)
 }
 
+pub(super) fn plan(file: &str, address: &str) -> Result<Value> {
+    delivery::plan(file, address).map(|(report, _)| report)
+}
+
+impl Trust {
+    pub(super) fn summary(&self) -> Value {
+        let mut info = json!({"fingerprint":self.fingerprint,"accepted":self.accepted});
+        if let Some(d) = &self.delivery {
+            info["delivery"] = d.summary();
+        }
+        info
+    }
+    pub(super) fn fetch_enabled(&self) -> bool {
+        self.delivery
+            .as_ref()
+            .is_some_and(|d| d.enabled && !d.revoked)
+    }
+}
+
 pub(super) fn run(store: &store::Store, state: &mut State, args: &[&str]) -> Result<Value> {
     let result = match args {
+        ["follow", source, address, "--fingerprint", fp] => {
+            delivery::follow(state, source, address, fp)?
+        }
+        ["fetch", source, "--port", port] => return delivery::fetch(store, state, source, port),
+        ["disable" | "enable" | "revoke", source] => delivery::control(state, source, args[0])?,
+        ["preview", "--source", name] => return delivery::cached(state, name, None),
+        ["apply", "--source", name, "--expect", token] => {
+            delivery::cached(state, name, Some(token))?
+        }
+        ["resolve", name] => return delivery::resolve(state, name),
+        ["publish", ..] => return delivery::publish(store, args),
         ["keygen"] => {
             let mut seed = [0; 32];
             File::open("/dev/urandom")?.read_exact(&mut seed)?;

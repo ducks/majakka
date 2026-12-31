@@ -12,7 +12,14 @@ const HELP: &str = "majakka COMMAND [--json]
   directory export SOURCE REV FILE PUBLIC=ALIAS... | directory export SOURCE REV FILE --empty
   directory inspect FILE
   directory trust SOURCE FINGERPRINT [--replace OLD_FINGERPRINT]
-  directory preview FILE | directory apply FILE --expect TOKEN";
+  directory plan FILE --address CONTRACT
+  directory publish FILE --address CONTRACT --key ALIAS --port PORT --private-lab [--update]
+  directory follow SOURCE CONTRACT --fingerprint HEX
+  directory fetch SOURCE --port PORT
+  directory preview FILE | directory preview --source SOURCE
+  directory apply (FILE | --source SOURCE) --expect TOKEN
+  directory resolve SOURCE/NAME
+  directory disable SOURCE | directory enable SOURCE | directory revoke SOURCE";
 
 fn review(v: &Value) -> String {
     let address = |target: &Value| match (target["contract"].as_str(), target["path"].as_str()) {
@@ -51,6 +58,31 @@ fn review(v: &Value) -> String {
     lines.join("\n")
 }
 
+fn provenance(evidence: &Value, snapshot: &Value) -> String {
+    let Some(fp) = snapshot["fingerprint"].as_str() else {
+        return String::new();
+    };
+    let mut line = format!(
+        "\nDirectory revision {} · signer {fp} · digest {}",
+        snapshot["revision"],
+        snapshot["digest"].as_str().unwrap_or("?")
+    );
+    let delivery = &evidence["directory"]["delivery"];
+    if let Some(address) = delivery["contract"].as_str() {
+        line.push_str(&format!(
+            "\n{address}/directory.json · last verified fetch {} · enabled {} · revoked {}",
+            delivery["last_verified_fetch"], delivery["enabled"], delivery["revoked"]
+        ));
+        if let Some(error) = delivery["last_error"].as_str() {
+            line.push_str(&format!(" · last fetch failed ({error})"));
+        }
+        if let Some(next) = delivery["pending"]["revision"].as_u64() {
+            line.push_str(&format!(" · pending revision {next}"));
+        }
+    }
+    line
+}
+
 fn human(command: &str, v: &Value) -> String {
     let text = |x: &Value| x.as_str().unwrap_or("?").to_string();
     match command {
@@ -74,17 +106,27 @@ fn human(command: &str, v: &Value) -> String {
             })
             .collect::<Vec<_>>()
             .join("\n\n"),
-        "resolve" | "pin" => format!(
-            "{}{}\n{}  ·  reader pin from {} / {}\nLast snapshot {} · source {} · {} alternative(s)\nReachability unchecked · freshness unknown\nToken  {}",
+        "resolve" | "pin" => {
+            format!(
+                "{}{}\n{}  ·  reader pin from {} / {}\nLast snapshot {} · source {} · {} alternative(s)\nReachability unchecked · freshness unknown\nToken  {}",
+                text(&v["contract"]),
+                text(&v["path"]),
+                text(&v["alias"]),
+                text(&v["source"]),
+                text(&v["origin"]),
+                text(&v["last_snapshot"]),
+                text(&v["evidence"]["status"]),
+                v["alternatives"].as_array().unwrap().len(),
+                text(&v["token"])
+            ) + &provenance(&v["evidence"], &v["pinned_directory"])
+        }
+        "directory" if v.get("content_verified").is_some() => format!(
+            "{}{}\n{} · {}{}\nFreshness unknown · content unverified",
             text(&v["contract"]),
             text(&v["path"]),
-            text(&v["alias"]),
-            text(&v["source"]),
-            text(&v["origin"]),
-            text(&v["last_snapshot"]),
+            text(&v["name"]),
             text(&v["evidence"]["status"]),
-            v["alternatives"].as_array().unwrap().len(),
-            text(&v["token"])
+            provenance(&v["evidence"], &v["snapshot"])
         ),
         "directory" if v.get("changes").is_some() => review(v),
         "init" => text(v),
@@ -114,7 +156,9 @@ fn main() {
                     Error::Rollback => "revision is older than the accepted snapshot",
                     Error::RevisionConflict => "different content at the accepted revision",
                     Error::StalePreview => "review the directory again before applying",
-                    Error::Conflict => "check the pin token, source status or profile lock",
+                    Error::Conflict => {
+                        "check the review token, source, lab isolation or profile lock"
+                    }
                     Error::Input => "check arguments, schema, identifiers and paths",
                     Error::Io => "check init, local permissions and source availability",
                     Error::MissingPin => "no exact local alias",

@@ -2,8 +2,8 @@
 
 A local address book for Freenet. Find a site in a directory snapshot,
 give its exact contract and path a private name, then see what changed
-when the directory moves on. Only explicit sync of a configured native
-source contacts a node. The file adapters and lookup commands stay offline.
+when the directory moves on. Native Atlas sync, directory fetch and private-lab
+publication are explicit network operations. All lookups stay offline.
 
 ## Install
 
@@ -16,16 +16,22 @@ Make sure Cargo's bin directory (normally ~/.cargo/bin) is on PATH.
 The examples below use files from https://github.com/ducks/majakka.
 Run them from the repository root.
 
-## Portable directories (local feature branch)
+## Signed directories
 
 Run make portable from the checkout for an offline, two-profile example.
 See docs/portable.md for the signed format, key recovery and copyable
-Bash and Nushell walkthroughs. Build this branch to use these commands.
-The initial crates.io version predates them.
+Bash and Nushell walkthroughs. The verified crates.io binary 20261229.0.0
+has Atlas, file source and pin commands. It lacks the directory command
+group. Use make build and run target/debug/majakka from this checkout.
+
+See docs/follow.md to follow a signed directory over Freenet. Run make
+follow for the simulated gateway or make follow-walk for the two shell
+examples. The separate make follow-live target starts disposable peers
+inside an isolated Linux network namespace. It requires the lab tools.
 
 Use directory export with explicit public names to share a signed snapshot.
 Plain export dumps private profile data. Keep it local. Back up an existing
-profile before directory trust upgrades its state format to version 2.
+profile before directory trust upgrades v1 to v2 or follow upgrades to v3.
 
 ## Read Atlas directly
 
