@@ -52,6 +52,8 @@ with TemporaryDirectory() as tmp:
         assert not any(secret in html for secret in
                        (signer, old, checkpoint['digest'], 'PRIVATE-', '<img>', '<script>'))
         assert "default-src 'none'; style-src 'unsafe-inline'" in html
+        assert "url(" not in html and "@import" not in html and "<script" not in html
+        assert 'class="brand"' in html and "<article>" in html
         assert 'http-equiv="refresh"' not in html and 'href="http' not in html
     index = (first / 'index.html').read_text()
     assert 'Personal trust' not in index and 'revision 7' not in index
