@@ -116,7 +116,11 @@ After reviewing the change, accept that exact proposal once.
     "$m" export > "$MAJAKKA_HOME/backup.json"
 
 Try both upstream specimens or render a private, script-free directory
-into a fresh folder. Only the address is saved. Content can change.
+into a fresh folder. Keep the whole folder private. It contains addresses,
+listing titles, descriptions and origins, plus available source evidence,
+observation times and personal trust details such as accepted checkpoints.
+The pages work offline. They do not save the linked sites or refresh when
+listings change.
 
     "$m" source add atlas --file fixtures/atlas.json --format atlas
     "$m" source add notes --file fixtures/collection.json --format yhteys
