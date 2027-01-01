@@ -107,7 +107,9 @@ def details(evidence):
 
 
 def render(doc, folder):
-    if doc.get("schema") != 1 or not isinstance(doc.get("result"), list):
+    schema = doc.get("schema")
+    if (isinstance(schema, bool) or schema != 1
+            or not isinstance(doc.get("result"), list)):
         raise ValueError("expected majakka search --json output")
     folder.mkdir(mode=0o700)
     links = []

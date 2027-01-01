@@ -67,3 +67,16 @@ with TemporaryDirectory() as tmp:
     assert '&lt;/textarea&gt;&lt;script&gt;' in pages[4]
     assert 'No trust information' in pages[4]
     assert 'matched the checkpoint signer' in pages[5]
+
+    for schema in (True, False):
+        invalid = Path(tmp) / 'invalid'
+        try:
+            render(dict(schema=schema, result=[hit]), invalid)
+        except ValueError:
+            assert not invalid.exists()
+        else:
+            raise AssertionError(f'accepted boolean schema {schema}')
+
+    numeric = Path(tmp) / 'numeric'
+    render(dict(schema=1.0, result=[hit]), numeric)
+    assert (numeric / 'listing-0.html').read_text() == page
